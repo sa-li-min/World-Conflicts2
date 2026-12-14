@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORLD CONFLICTS - Polished</title>
+<!--
+AI NOTE - READ THIS FIRST BEFORE EDITING THIS FILE:
+- LANGUAGE RULE: This entire game MUST stay in English only.
+- BUTTON STATUS RULE: Do NOT use a separate status line / pill above or below a button.
+  When a button is pressed, its OWN label must change to show the status.
+- ATTACK BUG RULE: closePopup() must only hide popup, never clear pendingAttack.
+  Only Cancel clears them. Attack button ID must be infoBtn in BOTH HTML and JS.
+- UI STRUCTURE: NO More page. Bottom nav 6 tabs ONLY: Home, Map, Building, Army, Smith, Market.
+  Building page = Wood, Clay, Iron, Crop + Gold + Gems + Collect + Buildings + Premium + Warehouse.
+  Barracks = Army + Hero. Blacksmith = Craft + Barter. Reports from Home only. Premium from Building only.
+- LANDING: id="landing" is FIRST page when NOT logged in. No bottom nav, NO gold/gems in header on Landing.
+  Home Account shows Logout because player is already logged in.
+- REFRESH RULE: If logged in, refresh must stay on same page. Save current page to WC_lastPage in show(). On load, restore it.
+- AUTO PRODUCTION RULE: Wood, Clay, Iron, Crop auto increase every second based on Farm level, BUT capped by Warehouse storage.
+  Collect button is ONLY for Weather Bonus now, NOT base resources. Gold/Gems stay manual and uncapped.
+- STORAGE RULE: Warehouse building controls cap. Cap = 1000 + (warehouseLvl-1)*600 per resource for Wood/Clay/Iron/Crop.
+  When resource >= cap, production stops for that resource, show FULL. Clamp all gains (auto, offline, collect, market buy, battle loot) to cap.
+  Gold/Gems have NO cap. Warehouse itself costs Wood+Clay+Gold like other buildings.
+- OFFLINE RULE: Save lastSeen. On load, if logged in and elapsed > 60s, grant resources prodRates * capped elapsed (max 8h), then clamp to storage cap.
+  ALSO process queues offline: subtract capped elapsed from every queue left time, finish completed queues.
+  Show ONE Welcome Back popup with resources + finished queues summary.
+- ECONOMY RULE (BALANCED): Building cost = Wood + Clay + Gold. Train cost = Gold + Iron + Crop.
+  Crop = upkeep: every troop eats Crop per minute. If Crop = 0, cannot train, show hungry warning.
+  Iron = for troops + craft. Clay = for buildings. Do NOT revert to Wood+Gold only.
+- BATCH TRAIN RULE: Each troop has qty input + -/+ + presets 1/5/10/MAX. Train N at once in ONE queue entry with count N.
+  Cost = unit cost * N. MAX = min(floor(Gold/cost), floor(Iron/ironCost), floor(Crop/cropCost)). Finish adds N troops.
+- PATCH 1+3 (2026-12-14): Train time scales with qty, Barracks -3%/lvl train, Blacksmith -3%/lvl craft, Weather now affects prodRates (Rain +10%, Storm -10%), Collect 5min cooldown + halved bonus. Battle: Def reduces losses per-unit, Carry caps loot (max = carry*2), Loot scales with enemyPower, Speed affects march time, Preview shows Def/Carry/Speed.
+- OFFLINE MARKET RULE: On load, if offline >60s, simulate bot ticks for capped offline time (1 tick per 25s, max 120 ticks).
+  After each bot tick, try to match player's open limit orders vs bot orders. Matched Buy: give resource + refund price diff minus fee, create Market report.
+  Matched Sell: give Gold minus fee, create Market report. Remove/partially fill matched orders. Show trades in Welcome Back popup.
+- OTHER: Keep single-file HTML. Keep save key v3. Keep building levels, NPC retaliation, locked battle preview power, minimap rebuild logic.
+-->
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0b1220;color:#fff;padding-bottom:116px;overflow-x:hidden;line-height:1.45}
+body.landing-mode .bottomNav{display:none}
+body.landing-mode{padding-bottom:20px}
+body.landing-mode #topRes{display:none}
+body.landing-mode #headerTimer{display:none}
+header{background:rgba(15,23,42,.92);backdrop-filter:blur(12px);padding:13px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10;border-bottom:1px solid #334155}
+header b{color:#facc15;letter-spacing:.4px;font-size:15px}
+.page{display:none;padding:14px;max-width:900px;margin:auto;width:100%;animation:pageIn .22s ease}
+.page.active{display:block}
+@keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.card{background:linear-gradient(180deg,#1e293b,#182234);padding:16px;border-radius:18px;margin-bottom:12px;width:100%;overflow:hidden;border:1px solid #334155;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.card h1{margin:0 0 6px;font-size:24px;line-height:1.2}
+.card h2,.card h3{margin:0 0 8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+input,select{width:100%;padding:11px 12px;margin:6px 0;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;outline:none;font-size:15px}
+input:focus,select:focus{border-color:#facc15}
+.btn{background:#facc15;color:#000;border:0;padding:12px 14px;border-radius:11px;font-weight:800;cursor:pointer;width:100%;font-size:14px;box-shadow:0 3px 0 #a16207;transition:transform .08s,filter .15s}
+.btn:active{transform:translateY(2px) scale(.99);box-shadow:none}
+.btn:disabled{opacity:.65;cursor:default;transform:none}
+.btn2{background:#22c55e;color:#000;box-shadow:0 3px 0 #15803d}
+.btnDanger{background:#ef4444;color:#fff;box-shadow:0 3px 0 #991b1b}
+.small{font-size:13px;color:#cbd5e1;line-height:1.5}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;background:#facc15;color:#000;padding:2px 6px;border-radius:20px;font-size:11px;font-weight:800}
+.miniTimer{display:inline-block;background:#020617;color:#facc15;border:1px solid #334155;padding:3px 8px;border-radius:20px;font-size:12px;font-weight:700;margin-left:6px}
+.headerTimer{font-size:12px;color:#facc15;font-weight:700}
+.bottomNav{position:fixed;bottom:0;left:0;right:0;background:#020617;border-top:1px solid #334155;display:flex;justify-content:center;padding:6px 2px calc(8px + env(safe-area-inset-bottom));z-index:20}
+.bottomNav button{background:transparent;border:0;color:#94a3b8;font-size:19px;padding:6px 0 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:0;position:relative}
+.bottomNav button span.lbl{font-size:8px;color:#94a3b8;white-space:nowrap}
+.bottomNav button.active{color:#facc15}
+.bottomNav button.active span.lbl{color:#facc15}
+.bottomNav button .notif{position:absolute;top:0;right:50%;transform:translateX(14px);display:none}
+.bottomNav button .notif.show{display:inline-flex}
+.notif{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;background:#ef4444;color:#fff;padding:2px 6px;border-radius:20px;font-size:11px;font-weight:800}
+.mapWrap{background:#020617;border:1px solid #334155;border-radius:12px;padding:8px;margin:10px 0;overflow:hidden}
+.map{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.tile{background:#1e293b;border:1px solid #334155;border-radius:6px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;transition:transform .12s,outline .12s}
+.tile:active{transform:scale(.92)}
+.tile.player{background:#1e3a8a;border-color:#60a5fa}
+.tile.npc{background:#7f1d1d;border-color:#f87171}
+.tile.me{background:#14532d;border-color:#22c55e;animation:pulseMe 2s infinite}
+@keyframes pulseMe{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.35)}50%{box-shadow:0 0 0 5px rgba(34,197,94,0)}}
+.tile.selected{outline:2px solid #facc15;outline-offset:1px;transform:scale(1.06);z-index:2}
+.mapControls{display:flex;gap:6px;margin:8px 0}
+.mapControls button{flex:1;background:#334155;color:#fff;border:0;padding:10px;border-radius:10px;font-size:16px;font-weight:700}
+.minimap{position:relative;width:100%;max-width:420px;aspect-ratio:1/1;background:#020617;border:1px solid #334155;border-radius:12px;overflow:hidden;margin:8px auto}
+.viewportBox{position:absolute;border:1px solid #facc15;pointer-events:none;transition:left .15s,top .15s}
+.minimapMe{position:absolute;width:6px;height:6px;background:#22c55e;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 6px #22c55e}
+.minimapDot{position:absolute;width:3px;height:3px;background:#60a5fa;border-radius:50%;pointer-events:none}
+.coordRow{display:flex;gap:6px}
+.coordRow input{flex:1}
+.infoBox{background:#020617;border:1px solid #334155;border-radius:12px;padding:12px;margin-top:8px;display:none}
+.infoBox.show{display:block;animation:pageIn .2s ease}
+.reportCard{background:#020617;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px;cursor:pointer;position:relative}
+.reportCard.unread{border-color:#facc15;box-shadow:0 0 0 1px #facc15 inset}
+.reportDetail{background:#1e293b;border-radius:12px;padding:14px;margin-top:10px;border:1px solid #334155}
+.filterRow{display:flex;gap:6px;margin:10px 0}
+.filterRow button{flex:1;background:#334155;color:#fff;border:0;padding:9px;border-radius:10px;font-size:12px;font-weight:700}
+.filterRow button.active{background:#facc15;color:#000}
+.deleteRow{display:flex;gap:6px;margin-top:8px}
+.deleteRow button{flex:1;padding:10px;border-radius:10px;border:0;font-size:12px;font-weight:800}
+.deleteSmall{background:transparent;border:0;color:#94a3b8;font-size:16px;position:absolute;top:8px;right:10px;padding:6px}
+.attackItem{display:flex;justify-content:space-between;gap:8px;background:#020617;border:1px solid #334155;border-radius:10px;padding:9px 10px;margin-top:6px;font-size:13px}
+.attackItem.danger{border-color:#ef4444;animation:shake .4s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.troopCard{display:flex;gap:12px;border:1px solid #475569;padding:12px;border-radius:12px;margin-bottom:10px;background:#020617;align-items:flex-start}
+.troopIcon{font-size:32px;line-height:1;background:#1e293b;border:1px solid #334155;border-radius:10px;width:52px;height:52px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.troopInfo{flex:1;min-width:0}
+.buildRow{display:flex;gap:10px;align-items:center;background:#020617;border:1px solid #334155;border-radius:12px;padding:12px;margin-top:10px}
+.buildIcon{font-size:28px}
+.orderBook{background:#020617;border:1px solid #334155;border-radius:12px;padding:12px;margin:10px 0}
+.orderRow{display:flex;justify-content:space-between;gap:6px;padding:7px 8px;border-radius:8px;font-size:13px;margin-bottom:4px;cursor:pointer}
+.orderRow.sell{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3)}
+.orderRow.buy{background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3)}
+.orderRow.mine{outline:2px solid #facc15}
+.priceBox{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+.priceBox>div{background:#020617;border:1px solid #334155;border-radius:10px;padding:10px;text-align:center}
+.priceBox b{font-size:16px}
+.armyPick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.armyPick label{font-size:12px;color:#cbd5e1}
+.battleBar{height:10px;background:#334155;border-radius:20px;overflow:hidden;display:flex;margin:8px 0}
+.battleBar>div{height:100%;transition:width .3s}
+.storageBar{height:8px;background:#334155;border-radius:20px;overflow:hidden;margin:6px 0}
+.storageBar>div{height:100%;transition:width .3s;background:#22c55e}
+.storageBar>div.warn{background:#facc15}
+.storageBar>div.full{background:#ef4444}
+.popupOverlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.popupOverlay.show{display:flex}
+.popupBox{background:#ffffff;color:#0f172a;width:100%;max-width:360px;border-radius:20px;padding:22px 20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4);animation:popIn .2s ease}
+@keyframes popIn{from{transform:scale(.9) translateY(8px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.popupIcon{font-size:42px;margin-bottom:8px}
+.popupBox h3{margin:0 0 8px;font-size:19px;color:#0f172a}
+.popupBox p{margin:0 0 16px;font-size:14px;color:#475569;line-height:1.5}
+.popupBtn{background:#facc15;color:#000;border:0;width:100%;padding:12px;border-radius:12px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 3px 0 #a16207}
+.popupBtn:active{transform:translateY(2px);box-shadow:none}
+.resGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.resBox{background:#020617;border:1px solid #334155;border-radius:12px;padding:12px;text-align:center}
+.resBox b{font-size:18px}
+.resRate{font-size:11px;color:#22c55e;font-weight:700}
+.resRate.full{color:#ef4444}
+.upkeepBox{background:#7f1d1d;border:1px solid #ef4444;border-radius:12px;padding:10px;margin:10px 0;display:none}
+.upkeepBox.show{display:block}
+.qtyRow{display:flex;gap:6px;align-items:center;margin:8px 0}
+.qtyRow button{flex:0 0 36px;background:#334155;color:#fff;border:0;padding:8px;border-radius:8px;font-size:16px;font-weight:800;cursor:pointer}
+.qtyRow input{flex:1;text-align:center;padding:8px;margin:0}
+.presetRow{display:flex;gap:6px;margin:6px 0}
+.presetRow button{flex:1;background:#1e293b;color:#fff;border:1px solid #475569;padding:7px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer}
+.presetRow button.activePreset{background:#facc15;color:#000;border-color:#facc15}
+.landingHero{text-align:center;padding:10px 0 4px}
+.landingHero .big{font-size:52px;line-height:1;animation:floatY 3s ease-in-out infinite}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#toastWrap{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;width:100%;max-width:420px;padding:0 14px;pointer-events:none}
+.toast{background:#020617;border:1px solid #facc15;color:#fff;padding:10px 14px;border-radius:12px;font-size:13px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:toastIn .25s ease;text-align:center}
+@keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.toast.out{opacity:0;transform:translateY(-8px);transition:all .3s}
+</style>
+</head>
+<body>
+<header><b>⚔️ World Conflicts</b><span><span id="topRes"></span> <span id="headerTimer" class="headerTimer"></span></span></header>
+<div id="toastWrap"></div>
+<div id="landing" class="page active">
+<div class="card">
+<div class="landingHero"><div class="big">⚔️</div><h1>World Conflicts</h1><p>Build, train, trade, conquer.<br>Real-time multiplayer strategy.</p></div>
+<div id="landingLoggedOut">
+<p class="small" id="authWelcome">Not logged in. Please register or login.</p>
+<input id="uname" placeholder="Username (min 3 characters)" autocomplete="username">
+<input id="upass" type="password" placeholder="Password (min 4 characters)" autocomplete="current-password">
+<div class="deleteRow">
+<button class="btn" id="registerBtn" onclick="register(this)"> Create New Account</button>
+<button class="btn btn2" id="loginBtn" onclick="login(this)"> Login</button>
+</div>
+<p class="small">Account is saved in this browser only (demo). Password is stored as a hash.</p>
+</div>
+<div id="landingLoggedIn" style="display:none">
+<p class="small" id="landingWelcome">Welcome back!</p>
+<button class="btn btn2" onclick="show('home')">▶️ Play Now</button>
+<button class="btn" style="background:#334155;color:#fff;margin-top:8px" id="logoutBtn" onclick="logout(this)"> Logout</button>
+</div>
+</div>
+<div class="card"><h3> How To Play</h3><div class="small">1. Create Account<br>2. Resources grow automatically - Clay for buildings, Iron for troops, Crop feeds troops<br>3. Upgrade Warehouse to store more<br>4. Train troops in batches in Barracks<br>5. Trade in Market - limit orders keep working offline</div></div>
+</div>
+<div id="home" class="page">
+<div class="card"><h1> Build Your World</h1><p>Build, train, trade, conquer. Real-time multiplayer strategy.</p><p id="weatherBox"></p><button class="btn" onclick="show('building')">▶️ Go To Building</button><div class="small" style="margin-top:10px"><b> Tutorial:</b> 1. Register 2. Clay = Buildings, Iron = Troops, Crop = Food 3. Upgrade Warehouse 4. Train troops 5. Trade in Market</div></div>
+<div class="card"><h3> Daily Quest</h3><p id="quest"></p><button class="btn btn2" id="questBtn" onclick="completeQuest(this)"> Claim +100 Gold, +50 XP</button></div>
+<div class="card"><h3> Latest Reports <span id="reportBadgeHome" class="badge" style="display:none">0</span></h3><div id="homeReports" class="small">No reports yet. Attack or trade in Market to get a report.</div><button class="btn" style="margin-top:8px" onclick="show('reports')"> Open All Reports</button></div>
+<div class="card"><h3> Account</h3><div id="homeAccountBox"></div></div>
+</div>
+<div id="map" class="page"><div class="card"><h2>️ World Map - 100 x 100</h2><p class="small">World: <b>10,000 tiles</b> | Players: <b>1,000</b> | You: <b id="myCoord">50, 50</b> | Viewing: <b id="viewCoord">45,45 to 54,54</b></p>
+<div class="coordRow"><input id="jumpX" type="number" placeholder="X 0-99" value="50"><input id="jumpY" type="number" placeholder="Y 0-99" value="50"><button class="btn" style="flex:1" onclick="jumpTo()"> Jump</button></div>
+<div class="mapWrap"><div class="map" id="mapGrid"></div></div>
+<div class="mapControls"><button onclick="pan(-1,0)">⬅️</button><button onclick="pan(1,0)">➡️</button><button onclick="pan(0,-1)">⬆️</button><button onclick="pan(0,1)">⬇️</button><button onclick="centerMe()">⌖ Me</button></div>
+<div class="small">️ Minimap - tap to jump:</div>
+<div class="minimap" id="minimap" onclick="minimapJump(event)"></div>
+<div id="mapInfo" class="infoBox"><b id="infoTitle">Select a tile</b><p id="infoText" class="small" style="margin:6px 0"></p>
+<div id="battlePreview" class="small"></div>
+<div class="armyPick">
+<label>🛡️ Infantry <input id="sendInfantry" type="number" min="0" value="0"></label>
+<label> Archer <input id="sendArcher" type="number" min="0" value="0"></label>
+<label> Cavalry <input id="sendCavalry" type="number" min="0" value="0"></label>
+<label> Siege <input id="sendSiege" type="number" min="0" value="0"></label>
+</div>
+<button class="btn" id="infoBtn" onclick="attackSelected(this)">⚔️ Attack This Tile</button>
+<button class="btn" style="background:#334155;color:#fff;margin-top:6px" onclick="fillAllTroops()">⚡ Send All Troops</button>
+</div>
+<div id="attackList"></div></div></div>
+<div id="reports" class="page"><div class="card"><h2> Reports</h2><p class="small">Battle + Market only. Train / Craft no report. Tap report to read, tap ️ to delete.</p>
+<div class="filterRow"><button id="fAll" class="active" onclick="setFilter('all')">All</button><button id="fBattle" onclick="setFilter('battle')">⚔️ Battle</button><button id="fMarket" onclick="setFilter('market')">🛒 Market</button></div>
+<button class="btn btn2" id="markReadBtn" onclick="markAllRead(this)">✅ Mark All As Read</button>
+<div class="deleteRow"><button style="background:#334155;color:#fff" id="deleteReadBtn" onclick="deleteRead(this)">️ Delete Read</button><button id="clearBtn" style="background:#ef4444;color:#fff" onclick="clearAllReports(this)">️ Clear All</button></div>
+<div id="reportsList" style="margin-top:12px"></div><div id="reportDetail"></div><button class="btn" style="background:#334155;color:#fff;margin-top:10px" onclick="show('home')">⬅️ Back to Home</button></div></div>
+<div id="building" class="page"><div class="card"><h2>️ Building - <span id="villageName">World Conflicts Prime</span> (<span id="villageCoord">50, 50</span>)</h2>
+<div class="small" style="margin-bottom:8px">🟢 Auto Production ON - capped by Warehouse. Upgrade Warehouse to store more.</div>
+<div class="card" style="background:#020617;margin-bottom:10px"><h3> Warehouse - Lvl <span id="warehouseLvl">1</span></h3><p class="small" id="warehouseInfo">Storage: 1000 per resource</p><div class="small" id="warehouseNext">Next level: +600 storage</div></div>
+<div class="resGrid">
+<div class="resBox"><div>🪵 Wood</div><b id="rWood">500</b><div class="small" id="capWood">/ 1000</div><div class="storageBar"><div id="barWood" style="width:50%"></div></div><div class="resRate" id="rateWood">+0 /s</div></div>
+<div class="resBox"><div>🧱 Clay</div><b id="rClay">500</b><div class="small" id="capClay">/ 1000</div><div class="storageBar"><div id="barClay" style="width:50%"></div></div><div class="resRate" id="rateClay">+0 /s</div></div>
+<div class="resBox"><div>⛏️ Iron</div><b id="rIron">300</b><div class="small" id="capIron">/ 1000</div><div class="storageBar"><div id="barIron" style="width:30%"></div></div><div class="resRate" id="rateIron">+0 /s</div></div>
+<div class="resBox"><div> Crop</div><b id="rCrop">400</b><div class="small" id="capCrop">/ 1000</div><div class="storageBar"><div id="barCrop" style="width:40%"></div></div><div class="resRate" id="rateCrop">+0 /s</div><div class="small" id="upkeepLabel">Upkeep: 0 /min</div></div>
+<div class="resBox"><div>🪙 Gold</div><b id="rGold">1000</b><div class="resRate" style="color:#94a3b8">No cap - Quest / Attack / Market</div></div>
+<div class="resBox"><div> Gems</div><b id="rGems">10</b><div class="resRate" style="color:#94a3b8">No cap - Special</div></div>
+</div>
+<div id="collectCd" class="small"></div>
+<button class="btn" onclick="collect(this)" id="collectBtn">️ Collect Weather Bonus</button>
+<br><br><div id="buildingList"></div></div>
+<div class="card"><h3>️ Buildings</h3><div class="small" id="buildingSummary"></div></div>
+<div class="card"><h3> Premium</h3><p class="small">+25% Building Queue, Auto-Farm, Extra Market Slot, No Ads. No OP troops.</p><button class="btn" id="premiumBtn" onclick="buyPremium(this)"> Activate Premium (Demo)</button></div>
+</div>
+<div id="barracks" class="page">
+<div class="card"><h2>⚔️ Barracks - Train Troops</h2><p class="small">🛡️ Infantry - Frontline tank &nbsp;  Archer - Long range &nbsp;  Cavalry - Fast charge &nbsp;  Siege - Break walls</p><p class="small">Pick how many to train at once. 1 / 5 / 10 / MAX. MAX follows your Gold + Iron + Crop.</p><p class="small" id="armyPower"></p>
+<div id="upkeepBox" class="upkeepBox"><b>⚠️ Troops are hungry!</b><div class="small">Crop is 0. Troops cannot train. Buy Crop in Market or wait for auto production.</div></div>
+<p class="small" id="upkeepInfo"></p>
+<div id="troops"></div></div>
+<div class="card"><h2>🦸 Hero - <span id="heroName">Kael</span> <span class="badge" id="heroLvl">Lvl 1</span></h2><div style="font-size:48px">🦸‍♂️</div><p>⚔️ Attack: <b id="hAtk">12</b> | 🛡️ Defense: <b id="hDef">10</b> |  Leadership: <b id="hLead">8</b></p><p>⭐ XP: <b id="hXp">0</b> / 100 | ️ Equipment: <b id="hEq">Iron Sword (+3 Attack)</b></p><button class="btn" id="heroBtn" onclick="startTask('Hero Training',10,'hero',null,this)">️ Train Hero - 10s - +20 XP</button></div>
+</div>
+<div id="smith" class="page">
+<div class="card"><h2> Blacksmith - <span id="craftLvl">Level 2</span></h2><p>Recipes unlock by Blacksmith level. Uses Wood, Iron, Clay.</p><button class="btn" id="craft1Btn" onclick="startTask('Craft Iron Sword',15,'craft',null,this)">️ Craft Iron Sword - 15s - 30 Iron</button><br><br><button class="btn btn2" id="craft2Btn" onclick="startTask('Craft Leather Armor',12,'craft',null,this)">🦺 Craft Leather Armor - 12s - 20 Iron + 20 Clay</button><p id="craftLog"></p></div>
+<div class="card"><h2>🤝 Player-to-Player Barter</h2><p class="small">Both players must confirm. Trade log prevents scams.</p><input id="bOffer" placeholder="Your Offer: e.g. 100 Wood"><input id="bWant" placeholder="You Want: e.g. 80 Iron"><button class="btn" id="barterBtn" onclick="barter(this)">🤝 Create Barter Offer</button><p id="barterLog"></p></div>
+</div>
+<div id="market" class="page"><div class="card"><h2> Exchange Market</h2><p class="small">Buy / Sell with real order book. 5% fee on matched trades. 1 trade = 1 report. Limit orders keep working while you are offline. Buys are capped by Warehouse.</p>
+<select id="mRes" onchange="renderMarket()"><option>Wood</option><option>Clay</option><option>Iron</option><option>Crop</option></select>
+<div class="priceBox"><div><div class="small"> Sell</div><b id="sellPrice" style="color:#f87171">-</b></div><div><div class="small"> Last</div><b id="lastPrice" style="color:#facc15">-</b></div><div><div class="small">🟢 Buy</div><b id="buyPrice" style="color:#22c55e">-</b></div></div>
+<div class="orderBook"><b> Sell Orders - Top 5</b><div class="small">High at top, low at bottom (near Last)</div><div id="sellList" style="margin-top:8px"></div><div style="text-align:center;padding:8px 0;border-top:1px dashed #334155;border-bottom:1px dashed #334155;margin:10px 0"><b>Last: <span id="lastPrice2">-</span></b><div class="small">Spread: <span id="spread">-</span></div></div><b>🟢 Buy Orders - Top 5</b><div id="buyList" style="margin-top:8px"></div></div>
+<div class="small"><b>⚡ Instant Trade:</b></div>
+<div class="coordRow"><input id="mAmt" type="number" value="100" placeholder="Amount"><input id="mPrice" type="number" step="0.01" value="1.10" placeholder="Price (for limit order)"></div>
+<div class="deleteRow"><button class="btn btn2" id="buyNowBtn" onclick="buyNow(this)">⚡ Buy Now</button><button class="btn" id="sellNowBtn" style="background:#ef4444;box-shadow:0 3px 0 #991b1b;color:#fff" onclick="sellNow(this)">⚡ Sell Now</button></div>
+<div class="small" style="margin-top:10px"><b> Limit Order:</b></div>
+<div class="deleteRow"><button class="btn" id="placeBuyBtn" style="background:#16a34a;color:#fff;box-shadow:0 3px 0 #14532d" onclick="placeOrder('buy',this)">🟢 Place Buy Order</button><button class="btn" id="placeSellBtn" style="background:#7f1d1d;color:#fff;box-shadow:0 3px 0 #450a0a" onclick="placeOrder('sell',this)"> Place Sell Order</button></div>
+<p class="small">Buy = price you pay now. Sell = price you get now. Limit Order = queue, wait for your price. Tap price in Order Book to use it.</p>
+<div><b>My Orders</b><div id="myOrders" style="margin-top:6px"></div></div>
+<p id="marketLog" class="small"></p></div></div>
+<div id="premium" class="page"><div class="card"><h2> Premium - QoL Only, NOT Pay-to-Win</h2><p>✅ +25% Building Queue<br>✅ Auto-Farm<br>✅ Extra Market Slot<br>✅ No Ads<br>❌ No OP troops, no extra stats</p><button class="btn" onclick="buyPremium(this)"> Activate Premium (Demo)</button><button class="btn" style="background:#334155;color:#fff;margin-top:8px" onclick="show('building')">⬅️ Back to Building</button></div></div>
+<nav class="bottomNav" id="bottomNav">
+<button onclick="show('home')" data-nav="home"><span class="lbl">Home</span><span id="reportBadge" class="notif">0</span></button>
+<button onclick="show('map')" data-nav="map">️<span class="lbl">Map</span></button>
+<button onclick="show('building')" data-nav="building">️<span class="lbl">Building</span></button>
+<button onclick="show('barracks')" data-nav="barracks">⚔️<span class="lbl">Army</span></button>
+<button onclick="show('smith')" data-nav="smith"><span class="lbl">Smith</span></button>
+<button onclick="show('market')" data-nav="market">🛒<span class="lbl">Market</span></button>
+</nav>
+<div id="popupOverlay" class="popupOverlay" onclick="if(event.target==this)cancelPopup()">
+<div class="popupBox">
+<div class="popupIcon" id="popupIcon"></div>
+<h3 id="popupTitle">Login Required</h3>
+<p id="popupMsg">Please login or register first to play!</p>
+<div id="popupActions"><button class="popupBtn" onclick="closePopup()">OK, Got It</button></div>
+</div>
+</div>
+<script>
+const SAVE_BASE='World_Conflicts_save_v3';
+function getSaveKey(){let u=localStorage.getItem('WC_session');return SAVE_BASE+'_'+(u?u:'guest');}
+function getLastSeenKey(){let u=localStorage.getItem('WC_session')||'guest';return 'WC_lastSeen_'+u;}
+function touchLastSeen(){try{localStorage.setItem(getLastSeenKey(),String(Date.now()));}catch(e){}}
+let S={wood:500,clay:500,iron:300,crop:400,gold:1000,gems:10,xp:0,lvl:1,troops:{Infantry:5,Archer:3,Cavalry:1,Siege:0},weather:"Clear",premium:false,myX:50,myY:50,buildings:{townHall:1,barracks:1,blacksmith:1,market:1,farm:1,warehouse:1},lastCollect:0,lastQuest:0};
+let weatherEnds=Date.now()+21600000;
+let queues=[],selected=null,reports=[],unread=0,reportFilter='all',clearArmed=false,viewX=45,viewY=45,worldData={},orderId=1,pendingAttack=null,pendingAttackBtn=null;
+let trainQty={Infantry:1,Archer:1,Cavalry:1,Siege:1};
+let market={Wood:{last:1.12,buys:[],sells:[]},Clay:{last:1.05,buys:[],sells:[]},Iron:{last:1.85,buys:[],sells:[]},Crop:{last:0.95,buys:[],sells:[]}};
+let botNames=['Aria','Kael','Ryn','Zed','Mira','Drax','Luna','Orin','Vex','Nia','Taro','Sena','Kira','Juno','Pike','Wren'];
+let units={Infantry:{atk:10,def:12,spd:6,carry:20,cost:50,time:9,icon:'🛡️',desc:'Frontline tank',iron:10,crop:5},Archer:{atk:14,def:6,spd:8,carry:15,cost:70,time:8,icon:'',desc:'Long range',iron:8,crop:5},Cavalry:{atk:18,def:10,spd:14,carry:30,cost:120,time:12,icon:'',desc:'Fast charge',iron:25,crop:10},Siege:{atk:30,def:8,spd:3,carry:5,cost:250,time:20,icon:'',desc:'Break walls',iron:60,crop:15}};
+let BUILDINGS={townHall:{icon:'️',name:'Town Hall',desc:'Village center. Upgrade first to unlock other upgrades.',baseWood:200,baseClay:150,baseGold:100},barracks:{icon:'⚔️',name:'Barracks',desc:'Train faster, troops get stronger.',baseWood:150,baseClay:120,baseGold:80},farm:{icon:'',name:'Farm',desc:'Auto production faster. Wood, Clay, Iron, Crop grow every second.',baseWood:120,baseClay:100,baseGold:60},blacksmith:{icon:'',name:'Blacksmith',desc:'Craft faster.',baseWood:140,baseClay:110,baseGold:90},market:{icon:'🛒',name:'Market',desc:'Reduce market fee a little each level.',baseWood:130,baseClay:100,baseGold:70},warehouse:{icon:'',name:'Warehouse',desc:'Storage cap +600 per level. When full, production stops. Upgrade to store more.',baseWood:100,baseClay:80,baseGold:50}};
+function storageCap(){
+  let lvl=S.buildings.warehouse||1;
+  return 1000+(lvl-1)*600;
+}
+function clampResources(){
+  let cap=storageCap();
+  S.wood=Math.min(cap,Math.max(0,S.wood));
+  S.clay=Math.min(cap,Math.max(0,S.clay));
+  S.iron=Math.min(cap,Math.max(0,S.iron));
+  S.crop=Math.min(cap,Math.max(0,S.crop));
+}
+function prodRates(){
+  let farmLvl=S.buildings.farm||1;
+  let mult=1+(farmLvl-1)*0.25;
+  if(S.premium) mult*=1.25;
+  let weatherMult=S.weather=='Rain'?1.1:S.weather=='Storm'?0.9:1;
+  mult*=weatherMult;
+  let cap=storageCap();
+  let r={wood:0.8*mult, clay:0.7*mult, iron:0.45*mult, crop:0.9*mult};
+  if(S.wood>=cap) r.wood=0;
+  if(S.clay>=cap) r.clay=0;
+  if(S.iron>=cap) r.iron=0;
+  if(S.crop>=cap) r.crop=0;
+  return r;
+}
+function upkeepPerMin(){ return totalTroops()*1; }
+function maxTrainable(u){
+  let unit=units[u];
+  let byGold=Math.floor(S.gold/unit.cost);
+  let byIron=Math.floor(S.iron/unit.iron);
+  let byCrop=Math.floor(S.crop/unit.crop);
+  return Math.max(0,Math.min(byGold,byIron,byCrop));
+}
+function formatOfflineTime(sec){
+  if(sec<60) return Math.floor(sec)+'s';
+  if(sec<3600) return Math.floor(sec/60)+' min';
+  return (sec/3600).toFixed(1)+' hours';
+}
+function applyOfflineProgress(){
+  try{
+    if(!localStorage.getItem('WC_session')) return null;
+    let raw=localStorage.getItem(getLastSeenKey());
+    if(!raw) { touchLastSeen(); return null; }
+    let last=parseInt(raw,10);
+    if(!last || isNaN(last)) { touchLastSeen(); return null; }
+    let elapsedSec=Math.floor((Date.now()-last)/1000);
+    if(elapsedSec<60) { touchLastSeen(); return null; }
+    let capped=Math.min(elapsedSec, 8*3600);
+    let r=prodRates();
+    let gain={wood:Math.floor(r.wood*capped), clay:Math.floor(r.clay*capped), iron:Math.floor(r.iron*capped), crop:Math.floor(r.crop*capped)};
+    let upkeepTotal=Math.floor(totalTroops()*1*(capped/60));
+    let cropAfter=gain.crop-upkeepTotal;
+    if(cropAfter<0){ gain.crop=0; S.crop=Math.max(0,S.crop+gain.crop-upkeepTotal); } else { S.crop+=cropAfter; gain.crop=cropAfter; }
+    S.wood+=gain.wood; S.clay+=gain.clay; S.iron+=gain.iron;
+    clampResources();
+    // Recalculate actual gain after clamp
+    touchLastSeen();
+    return {elapsedSec, capped, gain, upkeepTotal, finished:[], marketTrades:[]};
+  }catch(e){ return null; }
+}
+function showToast(msg){let w=document.getElementById('toastWrap');if(!w)return;let t=document.createElement('div');t.className='toast';t.innerText=msg;w.appendChild(t);setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),320)},2600);}
+function setBtn(btn,text,holdMs){
+  if(!btn) return;
+  if(btn.dataset.orig===undefined) btn.dataset.orig=btn.innerHTML;
+  btn.innerHTML=text;
+  if(btn.dataset.timer) clearTimeout(Number(btn.dataset.timer));
+  if(holdMs && holdMs>0){btn.dataset.timer=setTimeout(()=>{btn.innerHTML=btn.dataset.orig;delete btn.dataset.timer;},holdMs);}
+}
+function buildingCost(key){let lvl=S.buildings[key]||1;let b=BUILDINGS[key];let f=Math.pow(1.6,lvl-1);return {wood:Math.floor(b.baseWood*f),clay:Math.floor(b.baseClay*f),gold:Math.floor(b.baseGold*f),time:Math.max(8,Math.floor(20*Math.pow(1.25,lvl-1)))};}
+function showPopup(msg,title,icon){document.getElementById('popupMsg').innerText=msg||'Please login or register first to play!';document.getElementById('popupTitle').innerText=title||'Login Required';document.getElementById('popupIcon').innerText=icon||'';document.getElementById('popupActions').innerHTML='<button class="popupBtn" onclick="closePopup()">OK, Got It</button>';document.getElementById('popupOverlay').classList.add('show');}
+function closePopup(){document.getElementById('popupOverlay').classList.remove('show');}
+function cancelPopup(){document.getElementById('popupOverlay').classList.remove('show');pendingAttack=null;pendingAttackBtn=null;}
+function showConfirmAttack(){if(!selected)return;let isPlayer=!!selected._isPlayer;let name=isPlayer?'Player Village':'NPC Camp';document.getElementById('popupTitle').innerText='Confirm Attack?';document.getElementById('popupIcon').innerText='⚔️';document.getElementById('popupMsg').innerText='Attack '+name+' at '+selected.x+','+selected.y+'? Sent troops may die. NPCs can retaliate.';document.getElementById('popupActions').innerHTML='<button class="popupBtn" onclick="confirmAttack()">⚔️ Yes, Attack!</button><button class="popupBtn" style="background:#334155;color:#fff;margin-top:8px;box-shadow:0 3px 0 #0f172a" onclick="cancelPopup()">Cancel</button>';document.getElementById('popupOverlay').classList.add('show');}
+function confirmAttack(){let army=pendingAttack;let btn=pendingAttackBtn;document.getElementById('popupOverlay').classList.remove('show');pendingAttack=army;pendingAttackBtn=btn;doAttack();}
+function defaultState(){S={wood:500,clay:500,iron:300,crop:400,gold:1000,gems:10,xp:0,lvl:1,troops:{Infantry:5,Archer:3,Cavalry:1,Siege:0},weather:"Clear",premium:false,myX:50,myY:50,buildings:{townHall:1,barracks:1,blacksmith:1,market:1,farm:1,warehouse:1},lastCollect:0,lastQuest:0};trainQty={Infantry:1,Archer:1,Cavalry:1,Siege:1};weatherEnds=Date.now()+21600000;queues=[];selected=null;reports=[];unread=0;reportFilter='all';clearArmed=false;viewX=45;viewY=45;worldData={};orderId=1;market={Wood:{last:1.12,buys:[],sells:[]},Clay:{last:1.05,buys:[],sells:[]},Iron:{last:1.85,buys:[],sells:[]},Crop:{last:0.95,buys:[],sells:[]}};minimapBuilt=false;}
+function saveGame(){try{const data={S,weatherEnds,queues,reports,unread,worldData,market,orderId,viewX,viewY,owner:localStorage.getItem('WC_session')||'guest'};localStorage.setItem(getSaveKey(),JSON.stringify(data));}catch(e){}}
+function loadGame(){try{let raw=localStorage.getItem(getSaveKey());if(!raw)return false;let d=JSON.parse(raw);if(!d||typeof d!=='object')return false;if(d.S){Object.assign(S,d.S);if(!S.buildings)S.buildings={townHall:1,barracks:1,blacksmith:1,market:1,farm:1,warehouse:1};if(!S.buildings.warehouse)S.buildings.warehouse=1;if(d.S.troops)S.troops={Infantry:5,Archer:3,Cavalry:1,Siege:0,...d.S.troops};}if(d.weatherEnds)weatherEnds=d.weatherEnds;if(Array.isArray(d.queues))queues=d.queues;if(Array.isArray(d.reports))reports=d.reports;if(typeof d.unread==='number')unread=d.unread;if(d.worldData&&Object.keys(d.worldData).length)worldData=d.worldData;if(d.market)market=d.market;if(d.orderId)orderId=d.orderId;if(typeof d.viewX==='number')viewX=d.viewX;if(typeof d.viewY==='number')viewY=d.viewY;clampResources();return true;}catch(e){return false}}
+function genWorld(){for(let i=0;i<1000;i++){let x=Math.floor(Math.random()*100),y=Math.floor(Math.random()*100);if(x==50&&y==50)continue;worldData[x+','+y]={type:'player',name:'Player'+(1000+i)}}for(let i=0;i<800;i++){let x=Math.floor(Math.random()*100),y=Math.floor(Math.random()*100);if(worldData[x+','+y])continue;let power=20+Math.floor(Math.random()*61);worldData[x+','+y]={type:'npc',power,loot:50+Math.floor(Math.random()*120)}}}
+let hadSave=loadGame();
+if(!hadSave||!Object.keys(worldData).length)genWorld();
+let offlineResult=applyOfflineProgress();
+function seedMarket(){for(let res in market){if(market[res].buys.length||market[res].sells.length)continue;let base=market[res].last;let amts=[40,60,80,100,150];market[res].buys=[0,1,2,3,4].map(i=>({id:orderId++,who:botNames[Math.floor(Math.random()*botNames.length)],amt:amts[i],price:+(base-0.02-(i*0.03)).toFixed(2),mine:false}));market[res].sells=[0,1,2,3,4].map(i=>({id:orderId++,who:botNames[Math.floor(Math.random()*botNames.length)],amt:amts[4-i],price:+(base+0.02+(i*0.03)).toFixed(2),mine:false}));}}
+seedMarket();
+function weatherLeft(){let s=Math.max(0,Math.floor((weatherEnds-Date.now())/1000));let h=String(Math.floor(s/3600)).padStart(2,'0');let m=String(Math.floor(s%3600/60)).padStart(2,'0');let sec=String(s%60).padStart(2,'0');return h+':'+m+':'+sec}
+function getTime(base,type,army){let t=base;if(type=='train'){let lvl=S.buildings.barracks||1;t*=Math.max(0.5,1-(lvl-1)*0.03);}if(type=='craft'){let lvl=S.buildings.blacksmith||1;t*=Math.max(0.5,1-(lvl-1)*0.03);}if(type=='march'&&army){let n=0,spd=0;for(let k in army){n+=army[k]||0;spd+=(army[k]||0)*units[k].spd;}let avg=n?spd/n:8;t*=Math.max(0.6,Math.min(1.4,8/Math.max(1,avg)));}if(S.premium)t=Math.ceil(t*0.75);if(S.weather=='Storm')t=Math.ceil(t*1.2);return Math.max(1,Math.ceil(t))}
+function refreshQuestBtn(){let b=document.getElementById('questBtn');if(!b)return;let today=new Date().toDateString();if(S.lastQuest==today){b.innerHTML='✅ Gold claimed for today';b.disabled=true;b.dataset.orig=' Claim +100 Gold, +50 XP';}else{b.innerHTML=' Claim +100 Gold, +50 XP';b.disabled=false;delete b.dataset.orig;}}
+function armyPower(army){let p=0;for(let k in army)p+=(army[k]||0)*units[k].atk;return p;}
+function armyDefense(army){let n=0,d=0;for(let k in army){n+=(army[k]||0);d+=(army[k]||0)*units[k].def;}return n?d/n:10;}
+function armyCarry(army){let p=0;for(let k in army)p+=(army[k]||0)*units[k].carry;return p;}
+function armySpeed(army){let n=0,s=0;for(let k in army){n+=(army[k]||0);s+=(army[k]||0)*units[k].spd;}return n?s/n:8;}
+function totalTroops(){return Object.values(S.troops).reduce((a,b)=>a+b,0)}
+function update(save=true){clampResources();if(save)saveGame();document.getElementById('topRes').innerText=`🪙 ${Math.floor(S.gold)} |  ${Math.floor(S.gems)} | ${S.weather}`;['Wood','Clay','Iron','Crop','Gold','Gems'].forEach(k=>{let el=document.getElementById('r'+k);if(el)el.innerText=Math.floor(S[k.toLowerCase()])});let cap=storageCap();let wl=document.getElementById('warehouseLvl');if(wl)wl.innerText=S.buildings.warehouse||1;let wi=document.getElementById('warehouseInfo');if(wi)wi.innerText='Storage: '+cap+' per resource (Wood, Clay, Iron, Crop) | Gold/Gems no cap';let wn=document.getElementById('warehouseNext');if(wn)wn.innerText='Next level: '+(cap+600)+' storage | Cost: '+buildingCost('warehouse').wood+' Wood, '+buildingCost('warehouse').clay+' Clay, '+buildingCost('warehouse').gold+' Gold';let r=prodRates();let caps={Wood:cap,Clay:cap,Iron:cap,Crop:cap};['Wood','Clay','Iron','Crop'].forEach(k=>{let capEl=document.getElementById('cap'+k);if(capEl)capEl.innerText='/ '+cap;let bar=document.getElementById('bar'+k);if(bar){let pct=Math.min(100,Math.floor(S[k.toLowerCase()]/cap*100));bar.style.width=pct+'%';bar.className=pct>=100?'full':pct>=85?'warn':'';}let rateEl=document.getElementById('rate'+k);if(rateEl){if(S[k.toLowerCase()]>=cap){rateEl.innerText='FULL - Upgrade Warehouse';rateEl.className='resRate full';}else{rateEl.innerText='+'+r[k.toLowerCase()].toFixed(1)+' /s';rateEl.className='resRate';}}});let ul=document.getElementById('upkeepLabel');if(ul)ul.innerText='Upkeep: '+upkeepPerMin()+' /min';let ui=document.getElementById('upkeepInfo');if(ui)ui.innerText=` Upkeep: ${upkeepPerMin()} Crop / min for ${totalTroops()} troops | Crop: ${Math.floor(S.crop)} / ${cap}`;let ub=document.getElementById('upkeepBox');if(ub)ub.classList.toggle('show', S.crop<=0 && totalTroops()>0);document.getElementById('hXp').innerText=Math.floor(S.xp);document.getElementById('heroLvl').innerText='Lvl '+S.lvl;document.getElementById('hAtk').innerText=12+S.lvl*2;document.getElementById('hDef').innerText=10+S.lvl*2;document.getElementById('hLead').innerText=8+S.lvl;document.getElementById('myCoord').innerText=S.myX+', '+S.myY;document.getElementById('villageCoord').innerText=S.myX+', '+S.myY;let ap=document.getElementById('armyPower');if(ap)ap.innerText=`⚡ Army Power: ${armyPower(S.troops)} (+${S.lvl*2} Hero Bonus in battle) | Total Troops: ${totalTroops()}`;renderBuildings();refreshQuestBtn();}
+function renderWeather(){let wIcon=S.weather=='Rain'?'️':S.weather=='Storm'?'⛈️':S.weather=='Snow'?'❄️':'☀️';let eff=S.weather=='Rain'?'+10% Farm Production':S.weather=='Storm'?'-10% Farm, +20% Queue/March Time':S.weather=='Snow'?'+20% Defense (less losses)':'No effect';document.getElementById('weatherBox').innerHTML=`<b>${wIcon} Weather:</b> ${S.weather} - ${eff} <br><span class="small">Next change in <b style="color:#facc15">⏳ ${weatherLeft()}</b></span>`;document.getElementById('quest').innerText='Train 5 troops and collect resources.';}
+function renderBuildings(){let list=document.getElementById('buildingList');if(!list)return;let h='';for(let key in BUILDINGS){let b=BUILDINGS[key];let lvl=S.buildings[key]||1;let c=buildingCost(key);let extra=key=='warehouse'?' | Storage now: '+storageCap()+' → Next: '+(storageCap()+600):'';h+=`<div class="buildRow"><span class="buildIcon">${b.icon}</span><div style="flex:1"><b>${b.name} - Lvl ${lvl}</b><div class="small">${b.desc}${extra}</div><div class="small">Next: ${Math.floor(c.wood)} Wood, ${Math.floor(c.clay)} Clay, ${Math.floor(c.gold)} Gold, ${getTime(c.time)}s</div></div></div><button class="btn ${key=='townHall'?'btn2':''}" style="margin-top:8px" onclick="upgradeBuilding('${key}',this)">⬆️ Upgrade ${b.name} to Lvl ${lvl+1}</button>`}list.innerHTML=h;let sum=document.getElementById('buildingSummary');if(sum)sum.innerHTML=Object.keys(BUILDINGS).map(k=>`${BUILDINGS[k].icon} ${BUILDINGS[k].name} - Level ${S.buildings[k]||1}`).join('<br>');let cl=document.getElementById('craftLvl');if(cl)cl.innerText='Level '+(S.buildings.blacksmith||1);}
+function upgradeBuilding(key,btn){if(!needLogin())return;if(key!=='townHall'&&key!=='warehouse'&&S.buildings.townHall<(S.buildings[key]||1)){setBtn(btn,'⬆️ Upgrade Town Hall first!',2500);return}let c=buildingCost(key);if(S.wood<c.wood||S.clay<c.clay||S.gold<c.gold){setBtn(btn,'❌ Need Wood + Clay + Gold',2500);return}S.wood-=c.wood;S.clay-=c.clay;S.gold-=c.gold;let total=getTime(c.time);queues.push({name:'Upgrade '+BUILDINGS[key].name+' to Lvl '+(S.buildings[key]+1),total,left:total,type:'building',extra:key});setBtn(btn,'⏳ '+BUILDINGS[key].name+' upgrading...',2500);showToast('⏳ '+BUILDINGS[key].name+' upgrading...');update();renderMini();}
+function setTrainQty(u,qty,el){
+  let max=maxTrainable(u);
+  if(qty==='MAX') qty=max;
+  qty=Math.max(1,Math.min(999,parseInt(qty)||1));
+  if(max>0 && qty>max) qty=max;
+  trainQty[u]=qty;
+  renderTroops();
+}
+function changeTrainQty(u,delta){
+  let cur=trainQty[u]||1;
+  setTrainQty(u,cur+delta);
+}
+function renderTroops(){
+  let h='';
+  for(let k in units){
+    let q=queues.find(x=>x.extra==k&&x.type=='train');
+    let mini=q?`<span class="miniTimer">⏳ ${q.left}s - ${q.count||1}x ${k}</span>`:'' ;
+    let qty=trainQty[k]||1;
+    let max=maxTrainable(k);
+    let totalGold=units[k].cost*qty, totalIron=units[k].iron*qty, totalCrop=units[k].crop*qty;
+    h+=`<div class="troopCard"><div class="troopIcon">${units[k].icon}</div><div class="troopInfo"><b>${k}</b> <span class="small">- ${units[k].desc}</span><div class="small">Owned: ${S.troops[k]} | ⚔️ ${units[k].atk} 🛡️ ${units[k].def}  ${units[k].spd}  ${units[k].carry}</div><div class="small">Per 1: 🪙 ${units[k].cost} Gold + ⛏️ ${units[k].iron} Iron +  ${units[k].crop} Crop | MAX: ${max}</div>
+    <div class="qtyRow"><button onclick="changeTrainQty('${k}',-1)">−</button><input type="number" min="1" max="999" value="${qty}" onchange="setTrainQty('${k}',this.value)"><button onclick="changeTrainQty('${k}',1)">+</button></div>
+    <div class="presetRow"><button onclick="setTrainQty('${k}',1)">1</button><button onclick="setTrainQty('${k}',5)">5</button><button onclick="setTrainQty('${k}',10)">10</button><button onclick="setTrainQty('${k}','MAX')">MAX (${max})</button></div>
+    <div class="small">Total for ${qty}x: 🪙 ${totalGold} Gold + ⛏️ ${totalIron} Iron +  ${totalCrop} Crop</div>
+    <button class="btn" style="margin-top:8px" onclick="train('${k}',this)">➕ Train ${qty}x ${k} - ${getTime(units[k].time)}s ${mini}</button></div></div>`
+  }
+  document.getElementById('troops').innerHTML=h;
+}
+function needLogin(){if(!localStorage.getItem('WC_session')){showPopup('Please login or register first to play!','Login Required','');show('landing');return false;}return true;}
+function renderHomeAccount(){
+  let sess=localStorage.getItem('WC_session');
+  let box=document.getElementById('homeAccountBox');
+  if(!box) return;
+  if(sess){
+    box.innerHTML=`<p class="small">Logged in as: <b style="color:#facc15">${sess}</b></p><button class="btn" style="background:#ef4444;color:#fff;box-shadow:0 3px 0 #991b1b" onclick="logout(this)"> Logout</button>`;
+  }else{
+    box.innerHTML=`<button class="btn" style="background:#334155;color:#fff" onclick="show('landing')"> Login / Create Account</button>`;
+  }
+}
+function show(id){
+  let sess=localStorage.getItem('WC_session');
+  let allowed=['landing','home'];
+  if(!sess && !allowed.includes(id)){showPopup('Please login or register first to play!','Login Required','');id='landing';}
+  try{localStorage.setItem('WC_lastPage',id);}catch(e){}
+  document.body.classList.toggle('landing-mode', id==='landing');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  let el=document.getElementById(id); if(!el) return; el.classList.add('active');
+  document.querySelectorAll('.bottomNav button').forEach(b=>b.classList.remove('active'));
+  let navMap={home:'home',map:'map',building:'building',barracks:'barracks',smith:'smith',market:'market',landing:'home',reports:'home',premium:'building'};
+  let navId=navMap[id]||id;
+  document.querySelectorAll('.bottomNav button').forEach(b=>{if(b.dataset.nav==navId)b.classList.add('active')});
+  if(id=='reports')renderReports();
+  if(id=='market')renderMarket();
+  if(id=='barracks')renderTroops();
+  if(id=='home'){renderWeather();renderHomeAccount();}
+  if(id=='building')renderBuildings();
+  window.scrollTo(0,0);
+}
+function renderMarket(){let res=document.getElementById('mRes').value;let m=market[res];m.buys.sort((a,b)=>b.price-a.price);m.sells.sort((a,b)=>a.price-b.price);let lowestSell=m.sells.length?m.sells[0].price:null;let highestBuy=m.buys.length?m.buys[0].price:null;document.getElementById('sellPrice').innerText=highestBuy?highestBuy.toFixed(2)+' Gold':'-';document.getElementById('buyPrice').innerText=lowestSell?lowestSell.toFixed(2)+' Gold':'-';document.getElementById('lastPrice').innerText=m.last.toFixed(2)+' Gold';document.getElementById('lastPrice2').innerText=m.last.toFixed(2)+' Gold';document.getElementById('spread').innerText=(lowestSell&&highestBuy)?(lowestSell-highestBuy).toFixed(2)+' Gold':'-';document.getElementById('sellList').innerHTML=m.sells.length?m.sells.slice(0,5).reverse().map(o=>`<div class="orderRow sell ${o.mine?'mine':''}" onclick="usePrice(${o.price})"><span> ${o.amt} @ ${o.price.toFixed(2)}</span><span>${o.mine?'YOU':o.who}</span></div>`).join(''):'<div class="small">No sell orders yet.</div>';document.getElementById('buyList').innerHTML=m.buys.length?m.buys.slice(0,5).map(o=>`<div class="orderRow buy ${o.mine?'mine':''}" onclick="usePrice(${o.price})"><span>🟢 ${o.amt} @ ${o.price.toFixed(2)}</span><span>${o.mine?'YOU':o.who}</span></div>`).join(''):'<div class="small">No buy orders yet.</div>';let my=[];for(let r in market){market[r].buys.filter(o=>o.mine).forEach(o=>my.push({r,side:'Buy',...o}));market[r].sells.filter(o=>o.mine).forEach(o=>my.push({r,side:'Sell',...o}))}document.getElementById('myOrders').innerHTML=my.length?my.map(o=>`<div class="orderRow ${o.side=='Buy'?'buy':'sell'} mine"><span>${o.side} ${o.amt} ${o.r} @ ${o.price.toFixed(2)}</span><button style="background:#ef4444;color:#fff;border:0;border-radius:6px;padding:4px 8px" onclick="cancelOrder('${o.r}','${o.side}',${o.id},this)">Cancel</button></div>`).join(''):'<div class="small">You have no open orders.</div>';}
+function usePrice(p){if(!needLogin())return;document.getElementById('mPrice').value=p.toFixed(2)}
+function cancelOrder(res,side,id,btn){if(!needLogin())return;let m=market[res];let key=side=='Buy'?'buys':'sells';let idx=m[key].findIndex(o=>o.id==id);if(idx<0)return;let o=m[key][idx];m[key].splice(idx,1);if(side=='Buy'){S.gold+=Math.floor(o.price*o.amt);}else{S[res.toLowerCase()]+=o.amt;clampResources();}if(btn) setBtn(btn,'✅ Cancelled',1200);update();renderMarket();}
+function marketFee(raw){let lvl=S.buildings.market||1;let pct=Math.max(0.02,0.05-(lvl-1)*0.005);return Math.floor(raw*pct);}
+function buyNow(btn){if(!needLogin())return;let res=document.getElementById('mRes').value;let amt=+document.getElementById('mAmt').value;let m=market[res];if(!amt||amt<=0){setBtn(btn,'❌ Enter a valid amount',2500);return}if(!m.sells.length){setBtn(btn,'❌ No sell orders',2500);return}let cap=storageCap();let space=Math.max(0,cap-S[res.toLowerCase()]);if(space<=0){setBtn(btn,'❌ Warehouse FULL for '+res,2500);showToast(' Warehouse FULL! Upgrade Warehouse');return}amt=Math.min(amt,space);let left=amt,totalRaw=0,got=0;while(left>0&&m.sells.length){let sell=m.sells[0];let take=Math.min(left,sell.amt);let cost=sell.price*take;let estFee=marketFee(totalRaw+cost);if(S.gold<Math.floor(totalRaw+cost)+estFee){break}totalRaw+=cost;got+=take;left-=take;sell.amt-=take;m.last=sell.price;if(sell.amt<=0)m.sells.shift();}if(got>0){let fee=marketFee(totalRaw);let total=Math.floor(totalRaw)+fee;S.gold-=total;S[res.toLowerCase()]+=got;clampResources();addMarketReport('Buy',res,got,total,fee,totalRaw/got);document.getElementById('marketLog').innerText=`Buy Now: Bought ${got} ${res} for ${total} Gold (incl ${fee} fee)`;setBtn(btn,'✅ Bought '+got+' '+res,2500);showToast('✅ Bought '+got+' '+res);}else setBtn(btn,'❌ Not enough Gold',2500);update();renderMarket();}
+function sellNow(btn){if(!needLogin())return;let res=document.getElementById('mRes').value;let amt=+document.getElementById('mAmt').value;let m=market[res];if(!amt||amt<=0){setBtn(btn,'❌ Enter a valid amount',2500);return}if(!m.buys.length){setBtn(btn,'❌ No buy orders',2500);return}if(S[res.toLowerCase()]<amt){setBtn(btn,'❌ Not enough '+res,2500);return}let left=amt,totalRaw=0,sold=0;while(left>0&&m.buys.length){let buy=m.buys[0];let take=Math.min(left,buy.amt);totalRaw+=buy.price*take;sold+=take;left-=take;buy.amt-=take;m.last=buy.price;if(buy.amt<=0)m.buys.shift();}if(sold>0){let fee=marketFee(totalRaw);let gain=Math.floor(totalRaw)-fee;S[res.toLowerCase()]-=sold;S.gold+=gain;addMarketReport('Sell',res,sold,gain,fee,totalRaw/sold);document.getElementById('marketLog').innerText=`Sell Now: Sold ${sold} ${res} for ${gain} Gold (after ${fee} fee)`;setBtn(btn,'✅ Sold '+sold+' '+res,2500);showToast('✅ Sold '+sold+' '+res);}update();renderMarket();}
+function placeOrder(side,btn){if(!needLogin())return;let res=document.getElementById('mRes').value;let amt=+document.getElementById('mAmt').value;let price=+document.getElementById('mPrice').value;if(!amt||amt<=0||!price||price<=0){setBtn(btn,'❌ Enter amount and price',2500);return}let m=market[res];let key=res.toLowerCase();if(side=='buy'){let cap=storageCap();let space=Math.max(0,cap-S[key]);if(space<=0){setBtn(btn,'❌ Warehouse FULL for '+res,2500);return}amt=Math.min(amt,space);let lockCost=Math.floor(price*amt);if(S.gold<lockCost){setBtn(btn,'❌ Not enough Gold',2500);return}S.gold-=lockCost;let left=amt,matched=0,matchedRaw=0;while(left>0&&m.sells.length&&m.sells[0].price<=price){let sell=m.sells[0];let take=Math.min(left,sell.amt);let tradePrice=sell.price;matched+=take;matchedRaw+=tradePrice*take;left-=take;sell.amt-=take;m.last=tradePrice;if(sell.amt<=0)m.sells.shift();}if(matched>0){let fee=marketFee(matchedRaw);let refund=Math.floor(price*matched)-Math.floor(matchedRaw)-fee;S.gold+=refund;S[key]+=matched;clampResources();addMarketReport('Buy',res,matched,Math.floor(matchedRaw)+fee,fee,matchedRaw/matched);setBtn(btn,'✅ Matched! Bought '+matched+' '+res,2500);showToast('✅ Matched! Bought '+matched+' '+res);}else if(left>0){m.buys.push({id:orderId++,who:'YOU',amt:left,price,mine:true});setBtn(btn,'✅ Buy Order placed',2500);}}else{if(S[key]<amt){setBtn(btn,'❌ Not enough '+res,2500);return}S[key]-=amt;let left=amt,matched=0,matchedRaw=0;while(left>0&&m.buys.length&&m.buys[0].price>=price){let buy=m.buys[0];let take=Math.min(left,buy.amt);let tradePrice=buy.price;matched+=take;matchedRaw+=tradePrice*take;left-=take;buy.amt-=take;m.last=tradePrice;if(buy.amt<=0)m.buys.shift();}if(matched>0){let fee=marketFee(matchedRaw);let gain=Math.floor(matchedRaw)-fee;S.gold+=gain;addMarketReport('Sell',res,matched,gain,fee,matchedRaw/matched);setBtn(btn,'✅ Matched! Sold '+matched+' '+res,2500);showToast('✅ Matched! Sold '+matched+' '+res);}else if(left>0){m.sells.push({id:orderId++,who:'YOU',amt:left,price,mine:true});setBtn(btn,'✅ Sell Order placed',2500);}}update();renderMarket();}
+function botTick(){let ress=['Wood','Clay','Iron','Crop'];let res=ress[Math.floor(Math.random()*ress.length)];let m=market[res];if(m.buys.length+m.sells.length>=20)return;let side=Math.random()<0.5?'buy':'sell';let drift=(Math.random()-0.5)*0.06;let price=Math.max(0.5,+(m.last+drift+(side=='sell'?0.04:-0.04)).toFixed(2));let amt=[50,80,100,120,150][Math.floor(Math.random()*5)];let o={id:orderId++,who:botNames[Math.floor(Math.random()*botNames.length)],amt,price,mine:false};if(side=='buy')m.buys.push(o);else m.sells.push(o);saveGame();if(document.getElementById('market').classList.contains('active'))renderMarket();}
+function matchMyOrdersFor(res){
+  let m=market[res]; let key=res.toLowerCase(); let trades=[];
+  m.buys.sort((a,b)=>b.price-a.price); m.sells.sort((a,b)=>a.price-b.price);
+  let myBuys=m.buys.filter(o=>o.mine);
+  for(let my of myBuys){
+    while(my.amt>0){
+      let cap=storageCap(); let space=Math.max(0,cap-S[key]); if(space<=0) break;
+      let sell=m.sells.find(o=>!o.mine && o.price<=my.price);
+      if(!sell) break;
+      let take=Math.min(my.amt, sell.amt, space);
+      let tradePrice=sell.price; let raw=tradePrice*take; let fee=marketFee(raw);
+      let refund=Math.floor(my.price*take)-Math.floor(raw)-fee;
+      S.gold+=refund; S[key]+=take; clampResources(); m.last=tradePrice;
+      my.amt-=take; sell.amt-=take;
+      if(sell.amt<=0) m.sells=m.sells.filter(o=>o!==sell);
+      addMarketReport('Buy',res,take,Math.floor(raw)+fee,fee,tradePrice);
+      trades.push('🟢 Bought '+take+' '+res+' @ '+tradePrice.toFixed(2));
+    }
+  }
+  m.buys=m.buys.filter(o=>o.amt>0);
+  let mySells=m.sells.filter(o=>o.mine);
+  for(let my of mySells){
+    while(my.amt>0){
+      let buy=m.buys.find(o=>!o.mine && o.price>=my.price);
+      if(!buy) break;
+      let take=Math.min(my.amt, buy.amt);
+      let tradePrice=buy.price; let raw=tradePrice*take; let fee=marketFee(raw);
+      let gain=Math.floor(raw)-fee;
+      S.gold+=gain; m.last=tradePrice;
+      my.amt-=take; buy.amt-=take;
+      if(buy.amt<=0) m.buys=m.buys.filter(o=>o!==buy);
+      addMarketReport('Sell',res,take,gain,fee,tradePrice);
+      trades.push(' Sold '+take+' '+res+' @ '+tradePrice.toFixed(2));
+    }
+  }
+  m.sells=m.sells.filter(o=>o.amt>0);
+  return trades;
+}
+function processOfflineMarket(capped){
+  if(!capped || capped<=0) return [];
+  let hasMy=false;
+  for(let r in market){ if(market[r].buys.some(o=>o.mine) || market[r].sells.some(o=>o.mine)) hasMy=true; }
+  if(!hasMy) return [];
+  let ticks=Math.min(120, Math.floor(capped/25));
+  let allTrades=[];
+  let ress=['Wood','Clay','Iron','Crop'];
+  for(let i=0;i<ticks;i++){
+    let res=ress[Math.floor(Math.random()*ress.length)];
+    let m=market[res];
+    let side=Math.random()<0.5?'buy':'sell';
+    let drift=(Math.random()-0.5)*0.08;
+    let price=Math.max(0.5,+(m.last+drift+(side=='sell'?0.04:-0.04)).toFixed(2));
+    let amt=[50,80,100,120,150][Math.floor(Math.random()*5)];
+    let o={id:orderId++,who:botNames[Math.floor(Math.random()*botNames.length)],amt,price,mine:false};
+    if(side=='buy') m.buys.push(o); else m.sells.push(o);
+    if(m.buys.length+m.sells.length>24){
+      if(side=='buy') m.sells.shift(); else m.buys.shift();
+    }
+    let t=matchMyOrdersFor(res);
+    allTrades.push(...t);
+  }
+  for(let r in market){ let t=matchMyOrdersFor(r); allTrades.push(...t); }
+  return allTrades;
+}
+function startTask(name,baseTime,type,extra,btn){if(!needLogin())return;let total=getTime(baseTime,type);if(type=='craft'){let isSword=name.includes('Sword');if(isSword){if(S.wood<50||S.iron<30){setBtn(btn,'❌ Need 50 Wood + 30 Iron',2500);return}S.wood-=50;S.iron-=30;}else{if(S.iron<20||S.clay<20){setBtn(btn,'❌ Need 20 Iron + 20 Clay',2500);return}S.iron-=20;S.clay-=20;}setBtn(btn,'⏳ '+name+'... '+total+'s',2500);}if(type=='hero'){setBtn(btn,'⏳ '+name+'... '+total+'s',2500);}queues.push({name,total,left:total,type,extra,btnId:btn?btn.id:null});update();renderMini();}
+function train(u,btn){if(!needLogin())return;let unit=units[u];let qty=trainQty[u]||1;qty=Math.max(1,Math.floor(qty));if(S.crop<=0){setBtn(btn,'❌ Troops hungry! Need Crop',2500);showToast(' Troops hungry! Buy Crop in Market');return}let needGold=unit.cost*qty, needIron=unit.iron*qty, needCrop=unit.crop*qty;if(S.gold<needGold){setBtn(btn,'❌ Not enough Gold for '+qty+'x',2500);return}if(S.iron<needIron){setBtn(btn,'❌ Not enough Iron for '+qty+'x',2500);return}if(S.crop<needCrop){setBtn(btn,'❌ Not enough Crop for '+qty+'x',2500);return}S.gold-=needGold;S.iron-=needIron;S.crop-=needCrop;let total=getTime(unit.time,'train')+(qty-1)*2;queues.push({name:'Train '+qty+'x '+u,total,left:total,type:'train',extra:u,count:qty});setBtn(btn,'⏳ Training '+qty+'x '+u+'... '+total+'s',2500);showToast('⏳ Training '+qty+'x '+u+'...');update();renderMini();renderTroops();}
+function renderMini(){let ht=document.getElementById('headerTimer');if(ht) ht.innerText=queues.length?`⏳ ${queues.length} active`:'';let el=document.getElementById('attackList');if(!el) return;let atks=queues.filter(q=>q.type=='attack');let incoming=queues.filter(q=>q.type=='incoming');el.innerHTML=[...incoming.map(q=>`<div class="attackItem danger"><span> ${q.name}</span><b style="color:#ef4444">⏳ ${q.left}s</b></div>`),...atks.map(q=>`<div class="attackItem"><span>⚔️ ${q.name} - Power ${q.armyPower||0} vs ${q.enemyPower||'?'}</span><b style="color:#facc15">⏳ ${q.left}s - ETA ${q.left}s</b></div>`)].join('');}
+function pushReport(r){reports.unshift(r);if(reports.length>100)reports.pop();unread++;updateBadge();let home=document.getElementById('homeReports');if(home)home.innerHTML=`<b>${r.title}</b><br>${r.summary} - Tap Reports to read full detail.`;saveGame();}
+function addMarketReport(action,res,amt,goldChange,fee,avgPrice){let now=new Date();let time=now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');let isSell=action=='Sell';pushReport({type:'market',title:'🛒 Market - '+action+' '+amt+' '+res,summary:(isSell?'+'+goldChange+' Gold (fee '+fee+')':'-'+goldChange+' Gold')+' | '+action+' '+amt+' '+res+' @ '+(avgPrice?avgPrice.toFixed(2):'-'),detail:`<b>Type:</b> Market ${action}<br><b>Resource:</b> ${amt} ${res}<br><b>Avg Price:</b> ${avgPrice?avgPrice.toFixed(2):'-'} Gold<br><b>Gold:</b> ${isSell?'+': '-'}${goldChange} Gold<br><b>Market Fee:</b> ${fee} Gold<br><b>Balance after:</b> ${Math.floor(S.gold)} Gold<br><b>Time:</b> ${time}`,read:false});}
+function addBattleReport(q,result){let now=new Date();let time=now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');let lostTxt=Object.entries(result.lost).filter(([k,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(', ')||'None';let sentTxt=Object.entries(q.army).filter(([k,v])=>v>0).map(([k,v])=>`${v} ${k}`).join(', ');pushReport({type:'battle',title:(result.win?'✅ Victory - ':'❌ Defeat - ')+(q.target||'Unknown'),summary:(result.win?'Won':'Lost')+' | +'+result.lootGold+' Gold,
+
++'+result.xp+' XP | Lost: '+lostTxt,detail:`<b>Target:</b> ${q.target}<br><b>Result:</b> ${result.win?'Victory':'Defeat'}<br><b>Your Power:</b> ${q.armyPower} vs <b>Enemy Power:</b> ${q.enemyPower}<br><b>Sent:</b> ${sentTxt}<br><b>Lost:</b> ${lostTxt}<br><b>Loot:</b> +${result.lootGold} Gold<br><b>Hero XP:</b> +${result.xp} XP<br><b>Weather:</b> ${S.weather}<br><b>Time:</b> ${time}<br><br><span class="small">Surviving troops returned home.</span>`,read:false});}
+function setFilter(f){if(!needLogin())return;reportFilter=f;document.getElementById('fAll').classList.toggle('active',f=='all');document.getElementById('fBattle').classList.toggle('active',f=='battle');document.getElementById('fMarket').classList.toggle('active',f=='market');renderReports()}
+function updateBadge(){let badge=document.getElementById('reportBadge');if(badge){badge.innerText=unread;if(unread>0)badge.classList.add('show');else badge.classList.remove('show');}let hb=document.getElementById('reportBadgeHome');if(hb){hb.innerText=unread;hb.style.display=unread>0?'inline-flex':'none';}}
+function renderReports(){let list=document.getElementById('reportsList');let filtered=reports.filter(r=>reportFilter=='all'||r.type==reportFilter);if(!filtered.length){list.innerHTML='<p class="small">No reports in this filter yet.</p>';return}list.innerHTML=filtered.map((r)=>{let idx=reports.indexOf(r);return `<div class="reportCard ${r.read?'':'unread'}"><div onclick="openReport(${idx})"><b>${r.read?'':' '} ${r.title}</b><div class="small">${r.summary}</div></div><button class="deleteSmall" onclick="deleteOne(${idx},event)">️</button></div>`}).join('');}
+function openReport(i){if(!needLogin())return;reports[i].read=true;unread=Math.max(0,unread-1);updateBadge();saveGame();document.getElementById('reportDetail').innerHTML=`<div class="reportDetail"><h3>${reports[i].title}</h3><p>${reports[i].detail}</p><div class="deleteRow"><button style="background:#334155;color:#fff" onclick="document.getElementById('reportDetail').innerHTML=''">Close</button><button class="btnDanger" onclick="deleteOne(${i},null,true)">️ Delete This Report</button></div></div>`;renderReports()}
+function deleteOne(i,e,fromDetail){if(!needLogin())return;if(e)e.stopPropagation();let wasUnread=!reports[i].read;reports.splice(i,1);if(wasUnread)unread=Math.max(0,unread-1);updateBadge();if(fromDetail)document.getElementById('reportDetail').innerHTML='';saveGame();renderReports();}
+function deleteRead(btn){if(!needLogin())return;let before=reports.length;reports=reports.filter(r=>!r.read);unread=0;updateBadge();document.getElementById('reportDetail').innerHTML='';setBtn(btn,'✅ '+(before-reports.length)+' read reports deleted',2500);saveGame();renderReports();}
+function clearAllReports(btn){if(!needLogin())return;if(!clearArmed){clearArmed=true;setBtn(btn,'⚠️ Tap Again To Confirm Clear All',3000);setTimeout(()=>{clearArmed=false;let b=document.getElementById('clearBtn');if(b)b.innerText='️ Clear All'},3000);return}clearArmed=false;reports=[];unread=0;updateBadge();document.getElementById('reportDetail').innerHTML='';setBtn(btn,'✅ All reports cleared',2500);saveGame();renderReports();}
+function markAllRead(btn){if(!needLogin())return;reports.forEach(r=>r.read=true);unread=0;updateBadge();setBtn(btn,'✅ All marked as read',2500);saveGame();renderReports()}
+function calcBattle(army, enemyPower, isPlayer){let myPower=armyPower(army);let heroBonus=S.lvl*2;let weatherMod=1;if(S.weather=='Snow')weatherMod=1.2;if(S.weather=='Storm')weatherMod=0.8;let effectivePower=Math.floor((myPower+heroBonus)*weatherMod);let win=effectivePower>=enemyPower;let ratio=effectivePower/Math.max(1,enemyPower);let myDef=armyDefense(army);let defMod=S.weather=='Snow'?1.2:1;let lost={Infantry:0,Archer:0,Cavalry:0,Siege:0};let baseLoss=win?Math.max(0.05,0.35-(ratio-1)*0.2):Math.min(0.9,0.5+(1-ratio)*0.3);for(let k in army){if(army[k]>0){let unitLoss=baseLoss*(12/units[k].def)*Math.max(0.6,Math.min(1.3,1-(myDef-10)*0.02*defMod));lost[k]=Math.min(army[k],Math.floor(army[k]*unitLoss+Math.random()*1.5));}}let lootGold=0,xp=0;let carry=armyCarry(army);if(win){let raw=Math.floor(enemyPower*(0.8+ratio*0.4)+Math.random()*30);lootGold=Math.min(raw,Math.floor(carry*2));xp=20+Math.floor(enemyPower*0.3+ratio*10);}else{lootGold=Math.min(20,Math.floor(carry*0.5));xp=5;}return{win,lost,lootGold,xp,effectivePower};}
+function scheduleRetaliation(targetCoord,enemyPower,wasWin){if(Math.random()>0.55)return;let delay=25+Math.floor(Math.random()*20);queues.push({name:' NPC retaliation from '+targetCoord,total:delay,left:delay,type:'incoming',target:targetCoord,enemyPower:Math.max(15,Math.floor(enemyPower*0.7))});}
+function finishTask(q){
+ if(q.type=='train'){let n=q.count||1;S.troops[q.extra]+=n;S.xp+=5*n;renderTroops();}
+ if(q.type=='craft'){let b=q.btnId?document.getElementById(q.btnId):null;if(b) setBtn(b,'✅ '+q.name+' Done!',2500);}
+ if(q.type=='building'){if(q.extra&&S.buildings[q.extra]!=null)S.buildings[q.extra]++;renderBuildings();}
+ if(q.type=='hero'){S.xp+=20;let b=document.getElementById('heroBtn');if(b) setBtn(b,'✅ Hero +20 XP',2500);}
+ if(q.type=='attack'){
+   let result=calcBattle(q.army,q.enemyPower,q.isPlayer);
+   for(let k in result.lost){let sent=q.army[k]||0;let survived=sent-result.lost[k];S.troops[k]+=survived;}
+   S.xp+=result.xp;S.gold+=result.lootGold;addBattleReport(q,result);
+   let b=q.btnId?document.getElementById(q.btnId):null; if(b) setBtn(b,result.win?'✅ Victory! Check Reports':'❌ Defeat! Check Reports',3000);
+   if(!q.isPlayer){delete worldData[q.target];scheduleRetaliation(q.target,q.enemyPower,result.win);setTimeout(()=>{respawnNPC(q.target)},40000+Math.random()*20000);}
+   minimapBuilt=false; buildMap();
+ }
+ if(q.type=='incoming'){
+   let myP=armyPower(S.troops)+S.lvl*2;let myDef=armyDefense(S.troops);let win=myP>=q.enemyPower;let lostGold=win?20+Math.floor(Math.random()*30):60+Math.floor(Math.random()*80);S.gold=Math.max(0,S.gold-lostGold);let lostTroops={};for(let k in S.troops){let l=Math.floor(S.troops[k]*(win?0.1:0.25)*Math.max(0.6,Math.min(1.3,12/units[k].def))*Math.max(0.6,Math.min(1.3,1-(myDef-10)*0.02)));lostTroops[k]=l;S.troops[k]-=l;}
+   let now=new Date();let time=now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');
+   pushReport({type:'battle',title:(win?'✅ Defense Successful - ':'❌ Village Attacked - ')+q.target,summary:(win?'Defense successful':'Lost')+' | -'+lostGold+' Gold | Time '+time,detail:`<b>NPC retaliation from:</b> ${q.target}<br><b>Enemy Power:</b> ${q.enemyPower} vs <b>Your Power:</b> ${myP}<br><b>Result:</b> ${win?'Won':'Lost'}<br><b>Gold lost:</b> -${lostGold} Gold<br><b>Troops lost:</b> ${Object.entries(lostTroops).map(([k,v])=>v+' '+k).join(', ')}<br><b>Tip:</b> Keep troops at home if you just attacked an NPC.`,read:false});
+ }
+ if(S.xp>=100){S.lvl++;S.xp=0;}update();renderMini();}
+function processOfflineQueues(capped){
+  if(!capped || capped<=0 || !queues.length) return [];
+  let done=[];
+  queues.forEach(q=>{ q.left-=capped; if(q.left<=0) done.push(q); });
+  queues=queues.filter(q=>q.left>0);
+  let names=done.map(q=>q.name);
+  done.forEach(finishTask);
+  return names;
+}
+function respawnNPC(coord){if(worldData[coord])return;let power=20+Math.floor(Math.random()*61);worldData[coord]={type:'npc',power,loot:50+Math.floor(Math.random()*120)};minimapBuilt=false;buildMap();saveGame();}
+function updateCollectBtn(){
+  let btn=document.getElementById('collectBtn'); if(!btn) return;
+  let left=Math.ceil((300000-(Date.now()-S.lastCollect))/1000);
+  if(btn.dataset.orig===undefined) btn.dataset.orig='️ Collect Weather Bonus';
+  if(left>0){ btn.innerHTML='⏳ Wait '+left+'s for Weather Bonus'; btn.disabled=true; }
+  else { btn.innerHTML=btn.dataset.orig; btn.disabled=false; }
+}
+function collect(btn){if(!needLogin())return;let now=Date.now();let cd=300000;if(now-S.lastCollect<cd){setBtn(btn,'⏳ Wait ' + Math.ceil((cd-(now-S.lastCollect))/1000) + 's for Weather Bonus',2000);return}S.lastCollect=now;let farmLvl=S.buildings.farm||1;let farmBonus=1+(farmLvl-1)*0.15;let w=S.weather;let bonusWood=0,bonusCrop=0,bonusGold=0,bonusIron=0,bonusClay=0;
+  if(w=='Rain'){bonusWood=Math.floor(60*farmBonus);bonusCrop=Math.floor(60*farmBonus);bonusClay=Math.floor(30*farmBonus);}
+  else if(w=='Snow'){bonusIron=Math.floor(40*farmBonus);bonusGold=Math.floor(15*farmBonus);}
+  else if(w=='Storm'){bonusGold=Math.floor(10*farmBonus);bonusWood=Math.floor(20*farmBonus);}
+  else {bonusWood=Math.floor(30*farmBonus);bonusCrop=Math.floor(30*farmBonus);bonusGold=Math.floor(12*farmBonus);}
+  S.wood+=bonusWood;S.clay+=bonusClay;S.iron+=bonusIron;S.crop+=bonusCrop;S.gold+=bonusGold;clampResources();
+  setBtn(btn,'✅ Weather Bonus collected! +'+bonusWood+' Wood, +'+bonusCrop+' Crop, +'+bonusGold+' Gold',3000);showToast('✅ Weather Bonus: +'+bonusWood+' Wood, +'+bonusCrop+' Crop, +'+bonusGold+' Gold');update();updateCollectBtn();}
+function completeQuest(btn){if(!needLogin())return;let today=new Date().toDateString();if(S.lastQuest==today){setBtn(btn,'✅ Gold claimed for today',0);return}S.lastQuest=today;S.gold+=100;S.xp+=50;if(S.xp>=100){S.lvl++;S.xp=0}update();if(btn){btn.innerHTML='✅ Gold claimed for today';btn.disabled=true;}showToast('✅ Quest claimed! +100 Gold, +50 XP');}
+function hashPass(str){let h=0;for(let i=0;i<str.length;i++){h=(h*31+str.charCodeAt(i))>>>0;}return 'h'+h.toString(16);}
+function getUsers(){try{return JSON.parse(localStorage.getItem('WC_users')||'{}');}catch(e){return {};}}
+function saveUsers(u){localStorage.setItem('WC_users',JSON.stringify(u));}
+function switchToUser(n){defaultState();let ok=loadGame();if(!ok||!Object.keys(worldData).length)genWorld();seedMarket();document.getElementById('villageName').innerText=n+"'s Village";document.getElementById('heroName').innerText=n;minimapBuilt=false;buildMap();update();renderMini();renderMarket();renderWeather();updateBadge();updateCollectBtn();}
+function register(btn){let n=document.getElementById('uname').value.trim();let p=document.getElementById('upass').value;if(n.length<3){setBtn(btn,'❌ Username min 3 characters',2500);return;}if(p.length<4){setBtn(btn,'❌ Password min 4 characters',2500);return;}let users=getUsers();if(users[n]){setBtn(btn,'❌ Username already exists',2500);return;}users[n]={pass:hashPass(p),created:Date.now()};saveUsers(users);localStorage.setItem('World_Conflicts_user',n);localStorage.setItem('WC_session',n);touchLastSeen();setBtn(btn,'✅ Account created! Welcome, '+n,2500);updateAuthUI();switchToUser(n);show('building');}
+function login(btn){let n=document.getElementById('uname').value.trim();let p=document.getElementById('upass').value;if(!n||!p){setBtn(btn,'❌ Enter username & password',2500);return;}let users=getUsers();if(!users[n]){setBtn(btn,'❌ Username not found',2500);return;}if(users[n].pass!==hashPass(p)){setBtn(btn,'❌ Wrong password',2500);return;}let logoutTime=null;try{logoutTime=localStorage.getItem('WC_lastSeen_'+n);}catch(e){}localStorage.setItem('World_Conflicts_user',n);localStorage.setItem('WC_session',n);setBtn(btn,'✅ Welcome back, '+n+'!',2500);updateAuthUI();switchToUser(n);show('building');let res=null;try{if(logoutTime){try{localStorage.setItem('WC_lastSeen_'+n,String(logoutTime));}catch(e){}res=applyOfflineProgress();}}catch(e){res=null;}if(res&&res.capped>0){let fin=processOfflineQueues(res.capped);let trades=processOfflineMarket(res.capped);saveGame();setTimeout(()=>{let g=res.gain;let msg='You were away for '+formatOfflineTime(res.elapsedSec)+' (capped at 8h).\n\nYour village kept producing:\nWood +'+g.wood+'\nClay +'+g.clay+'\nIron +'+g.iron+'\nCrop +'+g.crop+' (after upkeep -'+(res.upkeepTotal||0)+' Crop)';msg+='\n\nStorage cap: '+storageCap()+' (Warehouse Lvl '+(S.buildings.warehouse||1)+')';if(fin.length){msg+='\n\nFinished while you were away:\n✅ '+fin.slice(0,8).join('\n✅ ');}if(trades.length){msg+='\n\nMarket filled while offline:\n'+trades.slice(0,8).join('\n');}else{let hasOpen=false;for(let r in market){if(market[r].buys.some(o=>o.mine)||market[r].sells.some(o=>o.mine))hasOpen=true;}if(hasOpen)msg+='\n\nMarket: Your limit order is still open, price not reached yet.';}showPopup(msg,' Welcome Back!','');},600);}else{try{touchLastSeen();}catch(e){}}}
+function logout(btn){saveGame();touchLastSeen();localStorage.removeItem('WC_session');try{localStorage.setItem('WC_lastPage','landing');}catch(e){}document.getElementById('uname').value='';document.getElementById('upass').value='';if(btn) setBtn(btn,'✅ Logged out',2500);updateAuthUI();defaultState();if(!Object.keys(worldData).length)genWorld();seedMarket();minimapBuilt=false;buildMap();update(false);renderWeather();show('landing');}
+function updateAuthUI(){
+  let sess=localStorage.getItem('WC_session');
+  let w=document.getElementById('authWelcome'); if(w) w.innerText=sess?('Logged in as: '+sess):'Not logged in. Please register or login.';
+  let lo=document.getElementById('landingLoggedOut'); let li=document.getElementById('landingLoggedIn');
+  let lw=document.getElementById('landingWelcome');
+  if(sess){ if(lo) lo.style.display='none'; if(li) li.style.display='block'; if(lw) lw.innerText='Welcome back, '+sess+'!'; }
+  else { if(lo) lo.style.display='block'; if(li) li.style.display='none'; }
+  renderHomeAccount();
+}
+updateAuthUI();
+function barter(btn){if(!needLogin())return;let o=document.getElementById('bOffer').value;let w=document.getElementById('bWant').value;if(!o||!w){setBtn(btn,'❌ Enter offer and want',2500);return}setBtn(btn,'✅ Barter offer created',2500);showToast('✅ Barter offer created');document.getElementById('barterLog').innerHTML+=`<br>Offer: ${o} for ${w} - Waiting for other player to confirm... [LOG SAVED]`}
+function buyPremium(btn){if(!needLogin())return;S.premium=true;setBtn(btn,'✅ Premium Active',0);showToast(' Premium Active');update()}
+function terrainFor(x,y){let t=(x*7+y*13)%4;return ['','','🪨',''][t]}
+function pan(dx,dy){viewX=Math.max(0,Math.min(90,viewX+dx*5));viewY=Math.max(0,Math.min(90,viewY+dy*5));buildMap();saveGame()}
+function centerMe(){viewX=Math.max(0,Math.min(90,S.myX-5));viewY=Math.max(0,Math.min(90,S.myY-5));buildMap();saveGame()}
+function jumpTo(){let x=parseInt(document.getElementById('jumpX').value)||50;let y=parseInt(document.getElementById('jumpY').value)||50;viewX=Math.max(0,Math.min(90,x-5));viewY=Math.max(0,Math.min(90,y-5));buildMap();saveGame()}
+function minimapJump(e){let r=e.currentTarget.getBoundingClientRect();let x=Math.floor((e.clientX-r.left)/r.width*100);let y=Math.floor((e.clientY-r.top)/r.height*100);viewX=Math.max(0,Math.min(90,x-5));viewY=Math.max(0,Math.min(90,y-5));buildMap();saveGame()}
+function fillAllTroops(){if(!needLogin())return;document.getElementById('sendInfantry').value=S.troops.Infantry;document.getElementById('sendArcher').value=S.troops.Archer;document.getElementById('sendCavalry').value=S.troops.Cavalry;document.getElementById('sendSiege').value=S.troops.Siege;updateBattlePreview();}
+function updateBattlePreview(){
+ if(!selected)return;let data=worldData[selected.x+','+selected.y];
+ if(!data||(!data.power&&data.type!=='player')){document.getElementById('battlePreview').innerHTML='';return}
+ let army={Infantry:+document.getElementById('sendInfantry').value||0,Archer:+document.getElementById('sendArcher').value||0,Cavalry:+document.getElementById('sendCavalry').value||0,Siege:+document.getElementById('sendSiege').value||0};
+ let myP=armyPower(army);let myDef=armyDefense(army);let myCarry=armyCarry(army);let mySpd=armySpeed(army);
+ let enemyP=selected._enemyPower;
+ let pct=Math.min(100,Math.floor(myP/Math.max(1,enemyP)*100));let winChance=Math.min(95,Math.max(5,Math.floor(myP/(myP+enemyP)*100)));
+ document.getElementById('battlePreview').innerHTML=`<b>⚔️ Battle Preview:</b> Your Power ${myP} vs Enemy ${enemyP}<div class="battleBar"><div style="width:${pct}%;background:${myP>=enemyP?'#22c55e':'#ef4444'}"></div></div><div>Win Chance ~${winChance}% | Def ${myDef.toFixed(1)} | Carry ${myCarry} (max loot ~${Math.floor(myCarry*2)} Gold) | Speed ${mySpd.toFixed(1)} | Weather: ${S.weather}</div>`;
+}
+['sendInfantry','sendArcher','sendCavalry','sendSiege'].forEach(id=>{document.getElementById(id).addEventListener('input',updateBattlePreview)});
+function attackSelected(btn){if(!needLogin())return;if(!selected){if(btn) setBtn(btn,'❌ Select a tile first!',2500);return}let army={Infantry:Math.max(0,+document.getElementById('sendInfantry').value||0),Archer:Math.max(0,+document.getElementById('sendArcher').value||0),Cavalry:Math.max(0,+document.getElementById('sendCavalry').value||0),Siege:Math.max(0,+document.getElementById('sendSiege').value||0)};let totalSent=Object.values(army).reduce((a,b)=>a+b,0);if(totalSent<=0){setBtn(btn,'❌ Select at least 1 troop!',2500);return}for(let k in army){if(army[k]>S.troops[k]){setBtn(btn,'❌ Not enough '+k+'!',2500);return}}
+ pendingAttack=army;pendingAttackBtn=btn;showConfirmAttack();}
+function resetTroopInputs(){['sendInfantry','sendArcher','sendCavalry','sendSiege'].forEach(id=>{let el=document.getElementById(id);if(el)el.value=0});document.getElementById('battlePreview').innerHTML='';}
+function doAttack(){
+  let army=pendingAttack; let btn=pendingAttackBtn;
+  if(!army||!selected){return;}
+  pendingAttack=null; pendingAttackBtn=null;
+  for(let k in army)S.troops[k]-=army[k];
+  let dist=Math.abs(selected.x-S.myX)+Math.abs(selected.y-S.myY);
+  let time=getTime(Math.floor(dist/2)+5,'march',army);
+  let enemyPower=selected._enemyPower||50;
+  queues.push({name:'Army to '+selected.x+','+selected.y,total:time,left:time,type:'attack',target:selected.x+','+selected.y,army,armyPower:armyPower(army),armyCarry:armyCarry(army),enemyPower,isPlayer:!!selected._isPlayer,btnId:btn?btn.id:null});
+  if(btn) setBtn(btn,'⏳ Army sent! Marching...',3000);
+  showToast('⚔️ Army sent! Marching...');
+  resetTroopInputs();
+  update(); renderMini(); renderTroops(); updateBattlePreview();
+}
+let tileEls=[],minimapBuilt=false,minimapViewport=null,minimapMeEl=null;
+function selectTile(x,y,el){
+  selected={x,y,_enemyPower:null,_isPlayer:false};
+  document.querySelectorAll('.tile').forEach(t=>t.classList.remove('selected')); if(el) el.classList.add('selected');
+  let dist=Math.abs(x-S.myX)+Math.abs(y-S.myY);let time=getTime(Math.floor(dist/2)+5);let info=document.getElementById('mapInfo');info.classList.add('show');let data=worldData[x+','+y];
+  if(data?.type=='player')selected._enemyPower=60+Math.floor(Math.random()*40);
+  if(data?.type=='npc')selected._enemyPower=data.power;
+  if(selected._enemyPower!=null)selected._isPlayer=data?.type=='player';
+  let infoBtn=document.getElementById('infoBtn');
+  if(x==S.myX&&y==S.myY){document.getElementById('infoTitle').innerText=' Your Village';document.getElementById('infoText').innerText=`Coord: ${x}, ${y} | This is your home.`;if(infoBtn) infoBtn.style.display='none';document.getElementById('battlePreview').innerHTML=''}
+  else if(data?.type=='player'){document.getElementById('infoTitle').innerText='️ '+data.name;document.getElementById('infoText').innerText=`Coord: ${x}, ${y} | Distance: ${dist} | Travel: ${time}s | Player village - STRONGER!`;if(infoBtn) infoBtn.style.display='block';updateBattlePreview()}
+  else if(data?.type=='npc'){document.getElementById('infoTitle').innerText='⛺ NPC Camp';document.getElementById('infoText').innerText=`Coord: ${x}, ${y} | Distance: ${dist} | Travel: ${time}s | Enemy Power: ${selected._enemyPower} | Loot: Gold + XP`;if(infoBtn) infoBtn.style.display='block';updateBattlePreview()}
+  else{document.getElementById('infoTitle').innerText=' Empty Land';document.getElementById('infoText').innerText=`Coord: ${x}, ${y} | Distance: ${dist} | You can expand here later.`;if(infoBtn) infoBtn.style.display='none';document.getElementById('battlePreview').innerHTML=''}
+}
+function buildMap(){
+ document.getElementById('viewCoord').innerText=`${viewX},${viewY} to ${viewX+9},${viewY+9}`;
+ let g=document.getElementById('mapGrid');
+ if(tileEls.length!==100){
+   g.innerHTML=''; tileEls=[];
+   for(let i=0;i<100;i++){let d=document.createElement('div');d.className='tile';let dx=i%10,dy=Math.floor(i/10);d.onclick=()=>selectTile(viewX+dx,viewY+dy,d);g.appendChild(d);tileEls.push(d);}
+ }
+ for(let i=0;i<100;i++){let dx=i%10,dy=Math.floor(i/10);let x=viewX+dx,y=viewY+dy;let d=tileEls[i];let cls='tile';let inner=terrainFor(x,y);
+   if(x==S.myX&&y==S.myY){cls+=' me';inner=''}else if(worldData[x+','+y]?.type=='player'){cls+=' player';inner='️'}else if(worldData[x+','+y]?.type=='npc'){cls+=' npc';inner='⛺'}
+   if(selected&&selected.x==x&&selected.y==y)cls+=' selected';
+   d.className=cls; d.innerHTML=inner;
+ }
+ let mm=document.getElementById('minimap');
+ if(!minimapBuilt){
+   mm.innerHTML='';let frag=document.createDocumentFragment();
+   Object.keys(worldData).forEach(k=>{let [px,py]=k.split(',').map(Number);let dot=document.createElement('div');dot.className='minimapDot';dot.style.left=px+'%';dot.style.top=py+'%';frag.appendChild(dot)});
+   mm.appendChild(frag);
+   minimapViewport=document.createElement('div');minimapViewport.className='viewportBox';mm.appendChild(minimapViewport);
+   minimapMeEl=document.createElement('div');minimapMeEl.className='minimapMe';mm.appendChild(minimapMeEl);
+   minimapBuilt=true;
+ }
+ if(minimapViewport){minimapViewport.style.left=viewX+'%';minimapViewport.style.top=viewY+'%';minimapViewport.style.width='10%';minimapViewport.style.height='10%';}
+ if(minimapMeEl){minimapMeEl.style.left=S.myX+'%';minimapMeEl.style.top=S.myY+'%';}
+}
+let upkeepTick=0;
+setInterval(()=>{
+  if(localStorage.getItem('WC_session')){
+    let r=prodRates();
+    S.wood+=r.wood; S.clay+=r.clay; S.iron+=r.iron; S.crop+=r.crop; clampResources();
+    upkeepTick++;
+    if(upkeepTick>=60){
+      upkeepTick=0;
+      let need=upkeepPerMin();
+      if(need>0){
+        if(S.crop>=need){ S.crop-=need; }
+        else { S.crop=0; showToast(' Troops hungry! Crop 0 - Buy Crop in Market'); }
+      }
+    }
+    update(false);
+  }
+  let done=[];queues.forEach(q=>{q.left--;if(q.left<=0)done.push(q)});queues=queues.filter(q=>q.left>0);if(done.length){done.forEach(finishTask);}else if(queues.length){renderMini();}updateCollectBtn();if(Date.now()>=weatherEnds){let w=['Clear','Rain','Storm','Snow'];S.weather=w[Math.floor(Math.random()*w.length)];weatherEnds=Date.now()+21600000;update(false);renderWeather();}},1000);
+setInterval(()=>{touchLastSeen();saveGame();},5000);
+setInterval(botTick,25000);
+window.addEventListener('beforeunload',()=>{touchLastSeen();saveGame();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){touchLastSeen();saveGame();}});
+buildMap();update(false);renderMini();renderMarket();renderWeather();updateBadge();updateCollectBtn();
+if(unread>0)updateBadge();
+(function(){
+  let sess=localStorage.getItem('WC_session');
+  if(!sess){ show('landing'); return; }
+  let finishedNames=[];
+  let marketTrades=[];
+  if(offlineResult && offlineResult.capped>0){
+    finishedNames=processOfflineQueues(offlineResult.capped);
+    offlineResult.finished=finishedNames;
+    marketTrades=processOfflineMarket(offlineResult.capped);
+    offlineResult.marketTrades=marketTrades;
+    saveGame();
+  }
+  let last='landing';
+  try{ last=localStorage.getItem('WC_lastPage')||'landing'; }catch(e){}
+  let valid=['landing','home','map','building','barracks','smith','market','reports','premium'];
+  if(!valid.includes(last)) last='home';
+  show(last);
+  update(false); renderMini(); renderTroops(); renderMarket();
+  if(offlineResult){
+    setTimeout(()=>{
+      let g=offlineResult.gain;
+      let msg='You were away for '+formatOfflineTime(offlineResult.elapsedSec)+' (capped at 8h).\n\nYour village kept producing:\n🪵 +'+g.wood+' Wood\n🧱 +'+g.clay+' Clay\n⛏️ +'+g.iron+' Iron\n +'+g.crop+' Crop (after upkeep -'+(offlineResult.upkeepTotal||0)+' Crop)';
+      msg+='\n\nStorage cap: '+storageCap()+' (Warehouse Lvl '+(S.buildings.warehouse||1)+')';
+      if(finishedNames.length){
+        msg+='\n\nFinished while you were away:\n✅ '+finishedNames.slice(0,8).join('\n✅ ');
+        if(finishedNames.length>8) msg+='\n... and '+(finishedNames.length-8)+' more';
+        msg+='\n\nCheck Reports for battle results.';
+      }
+      if(marketTrades.length){
+        msg+='\n\nMarket filled while offline:\n'+marketTrades.slice(0,8).join('\n');
+        if(marketTrades.length>8) msg+='\n... and '+(marketTrades.length-8)+' more trades';
+        msg+='\nCheck Reports for Market details.';
+      } else {
+        let hasOpen=false; for(let r in market){ if(market[r].buys.some(o=>o.mine)||market[r].sells.some(o=>o.mine)) hasOpen=true; }
+        if(hasOpen) msg+='\n\nMarket: Your limit order is still open, price not reached yet.';
+      }
+      showPopup(msg,' Welcome Back!','');
+    },600);
+  }
+})();
+</script>
+</body>
+</html>
