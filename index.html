@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WORLD CONFLICTS - Map V1 Highlight Ikut Bentuk</title>
+<title>WORLD CONFLICTS - Map V1</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
   body{background:#0a1628;color:white;padding:10px}
@@ -11,24 +11,14 @@
   p.sub{text-align:center;color:#8fb8ff;font-size:12px;margin:4px 0 10px}
   .map-wrap{position:relative;width:100%;max-width:900px;margin:0 auto;border-radius:16px;overflow:hidden;border:3px solid #0e2a4d;background:#1a5fb0}
   .map-wrap img{width:100%;display:block}
-  /* SVG overlay atas gambar */
   .map-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  .island{pointer-events:auto;cursor:pointer;fill:rgba(255,255,255,0);stroke:transparent;stroke-width:4;stroke-linejoin:round;transition:.2s}
-  .island:hover{fill:rgba(255,255,255,.12);stroke:rgba(255,255,255,.6)}
-  /* Bila pilih - ikut bentuk pulau */
-  .island.selected{fill:rgba(255,215,0,.32);stroke:#ffd700;filter:drop-shadow(0 0 10px #ffd700)}
-  .island.dest{fill:rgba(255,68,68,.32);stroke:#ff4444;filter:drop-shadow(0 0 10px #ff4444)}
-  /* Label - kecil, kat tengah pulau */
-  .hot-label{position:absolute;pointer-events:none;display:flex;justify-content:center}
+  .island{pointer-events:auto;cursor:pointer;fill:rgba(255,255,255,0);stroke:transparent;stroke-width:3;stroke-linejoin:round}
+  .island:hover{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.7)}
+  .island.selected{fill:rgba(255,215,0,.14);stroke:#ffd700;stroke-width:3.5;filter:drop-shadow(0 0 6px rgba(255,215,0,.9)) drop-shadow(0 0 18px rgba(255,215,0,.5));animation:pulse 1.6s ease-in-out infinite}
+  .island.dest{fill:rgba(255,68,68,.14);stroke:#ff5555;stroke-width:3.5;filter:drop-shadow(0 0 6px rgba(255,60,60,.9)) drop-shadow(0 0 18px rgba(255,60,60,.5));animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.75}}
+  .hot-label{position:absolute;pointer-events:none}
   .hot-label b{font-size:11px;background:rgba(0,0,0,.82);padding:5px 8px;border-radius:20px;white-space:nowrap}
-  #lab-hutan{left:8%;top:42%}
-  #lab-lembah{left:4%;top:55%}
-  #lab-tengah{left:40%;top:42%}
-  #lab-gunung{right:3%;top:52%}
-  #lab-kecil{left:3%;bottom:7%}
-  #lab-tenggara{left:40%;bottom:7%}
-  #lab-dataran{right:3%;bottom:7%}
-  @media(max-width:500px){ .hot-label b{font-size:9px;padding:4px 6px} }
   .panel{max-width:900px;margin:12px auto;background:#122a4a;border-radius:12px;padding:14px}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .chip{background:#1e3d66;padding:8px 10px;border-radius:8px;flex:1;min-width:140px;text-align:center}
@@ -41,37 +31,26 @@
 </head>
 <body>
 <h1>🌍 WORLD CONFLICTS</h1>
-<p class="sub">PETA V1 • 100,000 KM x 70,000 KM • Highlight Ikut Bentuk Pulau</p>
+<p class="sub">PETA V1 • 100,000 KM x 70,000 KM • Tekan 2 Pulau</p>
 
 <div class="map-wrap">
   <img src="map-v1.jpg" alt="Map World Conflicts V1">
-
-  <!-- SVG BENTUK PULAU - Ini yang buat highlight ikut bentuk -->
   <svg class="map-svg" viewBox="0 0 1000 700" preserveAspectRatio="none">
-    <!-- HUTAN UTARA - Benua besar atas kiri, bentuk bengkang-bengkok -->
-    <path class="island" data-name="Hutan Utara" d="M15,25 C120,10 250,15 340,30 C420,45 480,35 500,70 C520,105 470,130 490,165 C510,200 460,230 480,260 C500,290 430,310 450,350 C470,390 380,410 330,400 C280,390 240,430 180,415 C120,400 60,370 40,320 C20,270 10,180 15,25 Z"/>
-    <!-- LEMBAH SUNGAI - Kiri tengah -->
-    <path class="island" data-name="Lembah Sungai" d="M15,430 C80,410 200,415 280,435 C330,450 310,500 250,520 C190,540 80,535 30,510 C5,495 0,450 15,430 Z"/>
-    <!-- PULAU TENGAH - Kecik tengah -->
-    <path class="island" data-name="Pulau Tengah" d="M455,390 C490,380 530,395 535,420 C540,445 510,460 480,455 C455,450 440,415 455,390 Z"/>
-    <!-- GUNUNG TIMUR - Pulau panjang kanan -->
-    <path class="island" data-name="Gunung Timur" d="M815,20 C870,15 915,35 925,80 C935,125 915,180 925,230 C935,280 915,340 920,400 C925,460 915,520 890,550 C865,580 815,560 810,500 C805,440 825,360 815,300 C805,240 800,120 815,20 Z"/>
-    <!-- KEPULAUAN KECIK - Bawah kiri -->
-    <path class="island" data-name="Kepulauan Kecik" d="M40,600 C80,590 130,600 145,620 C155,640 120,655 80,650 C45,645 25,620 40,600 Z M160,610 C175,605 190,610 188,622 C186,632 170,635 160,628 C152,620 152,614 160,610 Z"/>
-    <!-- PULAU TENGGARA - Bawah tengah -->
-    <path class="island" data-name="Pulau Tenggara" d="M390,600 C430,590 500,595 520,615 C535,635 500,650 450,650 C400,650 360,630 390,600 Z"/>
-    <!-- DATARAN SELATAN - Bawah kanan -->
-    <path class="island" data-name="Dataran Selatan" d="M700,600 C760,585 850,590 900,610 C930,625 910,650 850,660 C790,670 680,650 700,600 Z"/>
+    <path class="island" data-name="Hutan Utara" d="M18,25 C90,12 180,18 260,28 C320,35 380,28 430,45 C470,58 495,65 485,95 C475,120 505,135 490,165 C475,195 505,210 480,240 C460,265 495,280 470,310 C450,335 480,360 440,385 C400,405 340,395 290,410 C240,425 180,415 130,395 C80,375 40,340 28,295 C16,250 10,150 18,25 Z"/>
+    <path class="island" data-name="Lembah Sungai" d="M15,432 C70,415 160,418 230,432 C290,445 315,470 285,500 C255,530 150,540 70,525 C25,515 5,470 15,432 Z"/>
+    <path class="island" data-name="Pulau Tengah" d="M468,398 C488,388 515,395 522,415 C528,435 510,452 488,450 C468,448 455,420 468,398 Z"/>
+    <path class="island" data-name="Gunung Timur" d="M822,18 C860,12 895,30 905,65 C915,100 900,150 910,200 C920,250 905,320 912,380 C918,440 910,500 895,545 C882,580 840,570 828,525 C816,480 832,400 822,340 C812,280 812,120 822,18 Z"/>
+    <path class="island" data-name="Kepulauan Kecik" d="M45,598 C75,588 115,595 130,612 C142,628 115,645 82,642 C52,639 30,615 45,598 Z"/>
+    <path class="island" data-name="Pulau Tenggara" d="M395,600 C430,590 495,595 515,612 C530,630 500,648 450,648 C400,648 365,625 395,600 Z"/>
+    <path class="island" data-name="Dataran Selatan" d="M705,598 C755,585 835,590 890,608 C920,622 900,650 840,658 C780,666 690,650 705,598 Z"/>
   </svg>
-
-  <!-- Label je, tak boleh klik, klik kat pulau -->
-  <div class="hot-label" id="lab-hutan"><b>🌲 HUTAN UTARA</b></div>
-  <div class="hot-label" id="lab-lembah"><b>🌊 LEMBAH SUNGAI</b></div>
-  <div class="hot-label" id="lab-tengah"><b>⚔️ TENGAH</b></div>
-  <div class="hot-label" id="lab-gunung"><b>⛰️ GUNUNG TIMUR</b></div>
-  <div class="hot-label" id="lab-kecil"><b>⚓ KECIK</b></div>
-  <div class="hot-label" id="lab-tenggara"><b>🏝️ TENGGARA</b></div>
-  <div class="hot-label" id="lab-dataran"><b>🌾 DATARAN SELATAN</b></div>
+  <div class="hot-label" style="left:8%;top:42%"><b>🌲 HUTAN UTARA</b></div>
+  <div class="hot-label" style="left:4%;top:55%"><b>🌊 LEMBAH SUNGAI</b></div>
+  <div class="hot-label" style="left:40%;top:42%"><b>⚔️ TENGAH</b></div>
+  <div class="hot-label" style="right:3%;top:52%"><b>⛰️ GUNUNG TIMUR</b></div>
+  <div class="hot-label" style="left:3%;bottom:7%"><b>⚓ KECIK</b></div>
+  <div class="hot-label" style="left:40%;bottom:7%"><b>🏝️ TENGGARA</b></div>
+  <div class="hot-label" style="right:3%;bottom:7%"><b>🌾 DATARAN SELATAN</b></div>
 </div>
 
 <div class="panel">
@@ -91,7 +70,7 @@
   <button class="kapal" data-laju="55" data-nama="Kapal Dagang Besar">🛳️ Dagang Besar - 55 km/j - 2000 resource</button>
   <button class="kapal" data-laju="70" data-nama="Kapal Perang">⚓ Kapal Perang - 70 km/j - 100 askar</button>
   <button class="kapal" data-laju="90" data-nama="Kapal Lanun">🏴‍☠️ Kapal Lanun - 90 km/j - 20 askar</button>
-  <p id="info" style="font-size:12px;color:#cfe0ff;line-height:1.5;margin-top:8px">💡 Tekan kat bentuk pulau tu sendiri, bukan kat label. Cuba tekan Hutan Utara, dia akan menyala ikut bentuk benua tu.</p>
+  <p id="info" style="font-size:12px;color:#cfe0ff;line-height:1.5;margin-top:8px">💡 Tekan kat bentuk pulau tu sendiri.</p>
   <button class="reset" onclick="resetPeta()">RESET PETA</button>
 </div>
 
