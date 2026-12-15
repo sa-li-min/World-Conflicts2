@@ -9,22 +9,26 @@
   body{background:#0a1628;color:white;padding:10px}
   h1{text-align:center;font-size:22px;letter-spacing:2px}
   p.sub{text-align:center;color:#8fb8ff;font-size:12px;margin:4px 0 10px}
-  .map-wrap{position:relative;width:100%;max-width:900px;margin:0 auto;border-radius:16px;overflow:hidden;border:3px solid #0e2a4d}
+  .map-wrap{position:relative;width:100%;max-width:900px;margin:0 auto;border-radius:16px;overflow:hidden;border:3px solid #0e2a4d;background:#1a5fb0}
   .map-wrap img{width:100%;display:block}
-  /* Hotspot lutsinar atas gambar */
-  .hot{position:absolute;cursor:pointer;border:2px solid transparent;border-radius:50%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px}
-  .hot b{font-size:12px;background:rgba(0,0,0,.75);padding:4px 8px;border-radius:20px;text-shadow:0 1px 2px black;white-space:nowrap}
-  .hot:hover{border-color:#ffd700;background:rgba(255,215,0,.15)}
-  .hot.selected{border-color:#ffd700;background:rgba(255,215,0,.25)}
-  .hot.dest{border-color:#ff4444;background:rgba(255,68,68,.25)}
-  /* Posisi ikut gambar V1 kat atas */
-  #hutan{left:2%;top:0%;width:52%;height:62%}
-  #gunung{right:2%;top:2%;width:18%;height:72%}
-  #tengah{left:50%;top:56%;width:8%;height:8%}
-  #kecil{left:3%;bottom:2%;width:14%;height:14%}
-  #dataran{right:2%;bottom:2%;width:16%;height:15%}
-  #lembah{left:2%;top:42%;width:28%;height:28%}
-  #tenggara{left:35%;bottom:8%;width:15%;height:12%}
+  /* Hotspot - lutsinar, label kecik, tak potong */
+  .hot{position:absolute;cursor:pointer;border:2px solid transparent;border-radius:14px;display:flex;align-items:flex-end;justify-content:center}
+  .hot b{font-size:11px;background:rgba(0,0,0,.82);padding:5px 8px;border-radius:20px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+  .hot:hover{border-color:#ffd700;background:rgba(255,215,0,.12)}
+  .hot.selected{border-color:#ffd700;background:rgba(255,215,0,.22)}
+  .hot.dest{border-color:#ff4444;background:rgba(255,68,68,.22)}
+  /* POSISI BETUL ikut gambar V1 kau tu */
+  #hutan{left:4%;top:34%;width:38%;height:14%}
+  #lembah{left:2%;top:48%;width:32%;height:12%}
+  #tengah{left:38%;top:40%;width:20%;height:12%}
+  #gunung{right:2%;top:48%;width:28%;height:12%}
+  #kecil{left:3%;bottom:6%;width:18%;height:11%}
+  #tenggara{left:38%;bottom:7%;width:22%;height:11%}
+  #dataran{right:2%;bottom:6%;width:30%;height:11%}
+  @media(max-width:500px){
+    .hot b{font-size:9px;padding:4px 6px}
+    #hutan{width:44%} #lembah{width:38%} #gunung{width:32%} #dataran{width:34%}
+  }
   .panel{max-width:900px;margin:12px auto;background:#122a4a;border-radius:12px;padding:14px}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .chip{background:#1e3d66;padding:8px 10px;border-radius:8px;flex:1;min-width:140px;text-align:center}
@@ -32,7 +36,7 @@
   .chip b{font-size:17px}
   .kapal{width:100%;padding:10px;margin:4px 0;background:#1e3d66;border:2px solid #2a4a75;border-radius:8px;color:white;cursor:pointer;text-align:left}
   .kapal.active{border-color:#ffd700;background:#2a4a00}
-  button.reset{width:100%;padding:12px;background:#ff4444;border:none;border-radius:8px;color:white;font-weight:bold;margin-top:10px}
+  button.reset{width:100%;padding:12px;background:#ff4444;border:none;border-radius:8px;color:white;font-weight:bold;margin-top:10px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -40,15 +44,14 @@
 <p class="sub">PETA V1 GRAFIK • 100,000 KM x 70,000 KM • Tekan 2 Pulau Untuk Kira Jarak</p>
 
 <div class="map-wrap">
-  <!-- TUKAR NAMA FILE NI KALAU KAU SIMPAN NAMA LAIN -->
   <img src="map-v1.jpg" alt="Map World Conflicts V1">
-  <div class="hot" id="hutan" data-name="Hutan Utara"><b>🌲 HUTAN UTARA • WOOD</b></div>
-  <div class="hot" id="gunung" data-name="Gunung Timur"><b>⛰️ GUNUNG TIMUR • IRON</b></div>
-  <div class="hot" id="lembah" data-name="Lembah Sungai"><b>🌊 LEMBAH SUNGAI • CLAY</b></div>
+  <div class="hot" id="hutan" data-name="Hutan Utara"><b>🌲 HUTAN UTARA</b></div>
+  <div class="hot" id="lembah" data-name="Lembah Sungai"><b>🌊 LEMBAH SUNGAI</b></div>
   <div class="hot" id="tengah" data-name="Pulau Tengah"><b>⚔️ TENGAH</b></div>
+  <div class="hot" id="gunung" data-name="Gunung Timur"><b>⛰️ GUNUNG TIMUR</b></div>
   <div class="hot" id="kecil" data-name="Kepulauan Kecik"><b>⚓ KECIK</b></div>
-  <div class="hot" id="dataran" data-name="Dataran Selatan"><b>🌾 DATARAN SELATAN • CROP</b></div>
   <div class="hot" id="tenggara" data-name="Pulau Tenggara"><b>🏝️ TENGGARA</b></div>
+  <div class="hot" id="dataran" data-name="Dataran Selatan"><b>🌾 DATARAN SELATAN</b></div>
 </div>
 
 <div class="panel">
