@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WORLD CONFLICTS - Map V1</title>
+<title>WORLD CONFLICTS - 7 Negara</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
   body{background:#0a1628;color:white;padding:10px}
@@ -17,25 +17,41 @@
   .island.selected{fill:rgba(255,215,0,.14);stroke:#ffd700;stroke-width:3.5;filter:drop-shadow(0 0 6px rgba(255,215,0,.9)) drop-shadow(0 0 18px rgba(255,215,0,.5));animation:pulse 1.6s ease-in-out infinite}
   .island.dest{fill:rgba(255,68,68,.14);stroke:#ff5555;stroke-width:3.5;filter:drop-shadow(0 0 6px rgba(255,60,60,.9)) drop-shadow(0 0 18px rgba(255,60,60,.5));animation:pulse 1.6s ease-in-out infinite}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.75}}
-  .hot-label{position:absolute;pointer-events:none}
-  .hot-label b{font-size:11px;background:rgba(0,0,0,.82);padding:5px 8px;border-radius:20px;white-space:nowrap}
+  .border{fill:none;stroke-width:2.5;stroke-dasharray:10 6;opacity:.9;pointer-events:none}
+  .capital{pointer-events:none;font-size:18px}
+  .hot-label{position:absolute;pointer-events:none;text-align:center}
+  .hot-label b{font-size:11px;background:rgba(0,0,0,.85);padding:5px 8px;border-radius:20px;white-space:nowrap;display:block}
+  .hot-label span{font-size:9px;background:rgba(0,0,0,.6);padding:2px 6px;border-radius:10px;color:#ffe082}
   .panel{max-width:900px;margin:12px auto;background:#122a4a;border-radius:12px;padding:14px}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .chip{background:#1e3d66;padding:8px 10px;border-radius:8px;flex:1;min-width:140px;text-align:center}
   .chip small{display:block;color:#8fb8ff;font-size:11px}
-  .chip b{font-size:17px}
+  .chip b{font-size:16px}
   .kapal{width:100%;padding:10px;margin:4px 0;background:#1e3d66;border:2px solid #2a4a75;border-radius:8px;color:white;cursor:pointer;text-align:left}
   .kapal.active{border-color:#ffd700;background:#2a4a00}
+  .negara-box{background:#0e2a4d;border:1px solid #2a4a75;border-radius:10px;padding:12px;margin-top:10px}
+  .negara-box h3{font-size:15px;margin-bottom:6px}
+  .negara-box p{font-size:12px;line-height:1.6;color:#cfe0ff}
   button.reset{width:100%;padding:12px;background:#ff4444;border:none;border-radius:8px;color:white;font-weight:bold;margin-top:10px;cursor:pointer}
 </style>
 </head>
 <body>
 <h1>🌍 WORLD CONFLICTS</h1>
-<p class="sub">PETA V1 • 100,000 KM x 70,000 KM • Tekan 2 Pulau</p>
+<p class="sub">7 NEGARA • 7 BANGSA • 100,000 KM x 70,000 KM</p>
 
 <div class="map-wrap">
-  <img src="map-v1.jpg" alt="Map World Conflicts V1">
+  <img src="map-v1.jpg" alt="Map World Conflicts">
   <svg class="map-svg" viewBox="0 0 1000 700" preserveAspectRatio="none">
+    <!-- SEMPADAN LAUT - Garis putus-putus ikut bentuk pulau, 2000km dari pantai -->
+    <path class="border" stroke="#4caf50" d="M5,15 C100,0 260,5 350,20 C430,35 490,25 510,60 C530,95 480,120 500,155 C520,190 480,220 500,255 C520,290 450,315 470,355 C490,395 400,420 340,410 C280,400 200,430 130,410 C60,390 15,350 8,290 C0,230 0,100 5,15 Z"/>
+    <path class="border" stroke="#ff9800" d="M5,420 C60,405 170,408 240,422 C310,435 330,465 300,500 C270,535 150,552 70,538 C20,528 -5,480 5,420 Z"/>
+    <path class="border" stroke="#ef5350" d="M450,380 C485,370 530,385 540,415 C548,445 515,468 485,462 C455,456 435,410 450,380 Z"/>
+    <path class="border" stroke="#bcaaa4" d="M810,8 C865,2 910,20 920,60 C930,100 915,150 925,200 C935,250 920,320 928,380 C935,440 925,500 912,550 C900,590 845,582 830,535 C815,490 830,410 820,350 C810,290 805,120 810,8 Z"/>
+    <path class="border" stroke="#ffcc80" d="M32,588 C65,578 125,585 142,602 C155,620 125,652 85,652 C50,652 18,625 32,588 Z"/>
+    <path class="border" stroke="#aed581" d="M380,590 C420,580 505,585 528,605 C545,625 510,658 455,658 C400,658 350,632 380,590 Z"/>
+    <path class="border" stroke="#ffe082" d="M692,588 C745,575 840,580 898,600 C928,615 908,658 845,668 C785,678 675,660 692,588 Z"/>
+
+    <!-- KAWASAN BOLEH KLIK - Ikut bentuk pulau -->
     <path class="island" data-name="Hutan Utara" d="M18,25 C90,12 180,18 260,28 C320,35 380,28 430,45 C470,58 495,65 485,95 C475,120 505,135 490,165 C475,195 505,210 480,240 C460,265 495,280 470,310 C450,335 480,360 440,385 C400,405 340,395 290,410 C240,425 180,415 130,395 C80,375 40,340 28,295 C16,250 10,150 18,25 Z"/>
     <path class="island" data-name="Lembah Sungai" d="M15,432 C70,415 160,418 230,432 C290,445 315,470 285,500 C255,530 150,540 70,525 C25,515 5,470 15,432 Z"/>
     <path class="island" data-name="Pulau Tengah" d="M468,398 C488,388 515,395 522,415 C528,435 510,452 488,450 C468,448 455,420 468,398 Z"/>
@@ -43,38 +59,63 @@
     <path class="island" data-name="Kepulauan Kecik" d="M45,598 C75,588 115,595 130,612 C142,628 115,645 82,642 C52,639 30,615 45,598 Z"/>
     <path class="island" data-name="Pulau Tenggara" d="M395,600 C430,590 495,595 515,612 C530,630 500,648 450,648 C400,648 365,625 395,600 Z"/>
     <path class="island" data-name="Dataran Selatan" d="M705,598 C755,585 835,590 890,608 C920,622 900,650 840,658 C780,666 690,650 705,598 Z"/>
+
+    <!-- IBU KOTA - Bintang -->
+    <text class="capital" x="235" y="205">⭐</text>
+    <text class="capital" x="155" y="475">⭐</text>
+    <text class="capital" x="495" y="425">⭐</text>
+    <text class="capital" x="862" y="285">⭐</text>
+    <text class="capital" x="85" y="620">⭐</text>
+    <text class="capital" x="455" y="625">⭐</text>
+    <text class="capital" x="800" y="625">⭐</text>
   </svg>
-  <div class="hot-label" style="left:8%;top:42%"><b>🌲 HUTAN UTARA</b></div>
-  <div class="hot-label" style="left:4%;top:55%"><b>🌊 LEMBAH SUNGAI</b></div>
-  <div class="hot-label" style="left:40%;top:42%"><b>⚔️ TENGAH</b></div>
-  <div class="hot-label" style="right:3%;top:52%"><b>⛰️ GUNUNG TIMUR</b></div>
-  <div class="hot-label" style="left:3%;bottom:7%"><b>⚓ KECIK</b></div>
-  <div class="hot-label" style="left:40%;bottom:7%"><b>🏝️ TENGGARA</b></div>
-  <div class="hot-label" style="right:3%;bottom:7%"><b>🌾 DATARAN SELATAN</b></div>
+
+  <div class="hot-label" style="left:8%;top:40%"><b>🌲 SYLVARIA</b><span>Elf Hutan • Elvenor</span></div>
+  <div class="hot-label" style="left:4%;top:55%"><b>🌊 NUSARA</b><span>Manusia Sungai • Sungai Mas</span></div>
+  <div class="hot-label" style="left:40%;top:42%"><b>⚔️ NO MAN'S LAND</b><span>Tiada Tuan</span></div>
+  <div class="hot-label" style="right:3%;top:52%"><b>⛰️ KHAZADUR</b><span>Dwarf • Ironforge</span></div>
+  <div class="hot-label" style="left:3%;bottom:7%"><b>⚓ MERIDIAN</b><span>Manusia Laut</span></div>
+  <div class="hot-label" style="left:40%;bottom:7%"><b>🏝️ SERAPONG</b><span>Lanun • Port Royal</span></div>
+  <div class="hot-label" style="right:3%;bottom:7%"><b>🌾 AURELIA</b><span>Petani • Goldenfield</span></div>
 </div>
 
 <div class="panel">
   <div class="row">
-    <div class="chip"><small>DARI</small><b id="dari">- Tekan Pulau -</b></div>
-    <div class="chip"><small>KE</small><b id="ke">- Tekan Pulau Lagi -</b></div>
+    <div class="chip"><small>DARI</small><b id="dari">- Tekan Negara -</b></div>
+    <div class="chip"><small>KE</small><b id="ke">- Tekan Negara Lagi -</b></div>
     <div class="chip"><small>JARAK</small><b id="jarak">0 km</b></div>
     <div class="chip"><small>MASA TUNGGU</small><b id="masa" style="color:#ffd700">0 minit</b></div>
   </div>
   <div class="row">
     <div class="chip"><small>SINGGAH</small><b id="singgah">0 kali</b></div>
     <div class="chip"><small>RIBUT?</small><b id="ribut">Tidak</b></div>
-    <div class="chip"><small>STRATEGI</small><b id="strategi" style="font-size:13px">Pilih 2 pulau</b></div>
+    <div class="chip"><small>STRATEGI</small><b id="strategi" style="font-size:13px">Pilih 2 negara</b></div>
   </div>
-  <h2 style="font-size:16px;margin:10px 0 6px">🚢 Pilih Kapal</h2>
+
+  <div class="negara-box" id="negaraBox">
+    <h3 id="negaraNama">👆 Tekan satu negara kat peta atas tu</h3>
+    <p id="negaraInfo">Nanti kat sini keluar detail negara tu: bangsa dia, ibu kota dia, pemimpin dia, resource dia, dengan kuasa istimewa dia.</p>
+  </div>
+
+  <h2 style="font-size:16px;margin:12px 0 6px">🚢 Pilih Kapal</h2>
   <button class="kapal active" data-laju="40" data-nama="Kapal Dagang Kecik">🚢 Dagang Kecik - 40 km/j - 500 resource</button>
   <button class="kapal" data-laju="55" data-nama="Kapal Dagang Besar">🛳️ Dagang Besar - 55 km/j - 2000 resource</button>
   <button class="kapal" data-laju="70" data-nama="Kapal Perang">⚓ Kapal Perang - 70 km/j - 100 askar</button>
   <button class="kapal" data-laju="90" data-nama="Kapal Lanun">🏴‍☠️ Kapal Lanun - 90 km/j - 20 askar</button>
-  <p id="info" style="font-size:12px;color:#cfe0ff;line-height:1.5;margin-top:8px">💡 Tekan kat bentuk pulau tu sendiri.</p>
+  <p id="info" style="font-size:12px;color:#cfe0ff;line-height:1.5;margin-top:8px">💡 Tekan negara pertama, lepas tu negara kedua.</p>
   <button class="reset" onclick="resetPeta()">RESET PETA</button>
 </div>
 
 <script>
+const negaraData = {
+  "Hutan Utara":{negara:"SYLVARIA", bangsa:"Elf Hutan", ibukota:"Elvenor", pemimpin:"Ratu Lyra", resource:"🌲 Wood +50% • 5,000/jam", kuasa:"Kapal laju dalam hutan, askar sembunyi dalam pokok", warna:"#4caf50"},
+  "Gunung Timur":{negara:"KHAZADUR", bangsa:"Dwarf Gunung", ibukota:"Ironforge", pemimpin:"Raja Thrain", resource:"⛰️ Iron +50% • 4,500/jam", kuasa:"Askar defend kuat 2x, tembok gunung susah pecah", warna:"#ff9800"},
+  "Lembah Sungai":{negara:"NUSARA", bangsa:"Manusia Sungai", ibukota:"Sungai Mas", pemimpin:"Sultan Arka", resource:"🌊 Clay +50% • 4,200/jam", kuasa:"Bina bangunan laju 30%, sungai jadi pertahanan", warna:"#4db6ac"},
+  "Dataran Selatan":{negara:"AURELIA", bangsa:"Manusia Petani", ibukota:"Goldenfield", pemimpin:"Ratu Ceres", resource:"🌾 Crop +50% • 6,000/jam", kuasa:"Askar tak lapar lama, boleh jalan jauh tanpa singgah", warna:"#f9a825"},
+  "Pulau Tenggara":{negara:"SERAPONG", bangsa:"Lanun / Pedagang", ibukota:"Port Royal", pemimpin:"Kapten Zara", resource:"🏝️ Dagang +40% • Semua resource sikit-sikit", kuasa:"Kapal lanun laju, boleh rompak kapal dagang musuh", warna:"#7cb342"},
+  "Kepulauan Kecik":{negara:"MERIDIAN", bangsa:"Manusia Laut", ibukota:"Checkpoint Bay", pemimpin:"Laksamana Kai", resource:"⚓ Cukai • Kutip 10% dari semua kapal yang lalu", kuasa:"Semua kapal jauh kena singgah sini, dia kaya dari cukai", warna:"#ffcc80"},
+  "Pulau Tengah":{negara:"NO MAN'S LAND", bangsa:"Tiada Tuan - Semua Bangsa Rebut", ibukota:"The Scar (Runtuh)", pemimpin:"Tiada - Siapa Kuat Dia Pegang", resource:"⚔️ SEMUA +100% • Wood + Iron + Clay + Crop", kuasa:"Siapa pegang pulau ni, dia dapat semua resource. Tapi semua 6 negara boleh serang dia bila-bila masa.", warna:"#ef5350"}
+};
 const jarakData = {
   "Hutan Utara|Pulau Tengah":18500, "Hutan Utara|Gunung Timur":67000, "Hutan Utara|Dataran Selatan":58000,
   "Hutan Utara|Lembah Sungai":32000, "Hutan Utara|Pulau Tenggara":55000, "Hutan Utara|Kepulauan Kecik":12000,
@@ -87,20 +128,27 @@ const jarakData = {
   "Kepulauan Kecik|Pulau Tengah":7000
 };
 let dari=null, ke=null, laju=40, kapalNama="Kapal Dagang Kecik";
+function tunjukNegara(nama){
+  const d = negaraData[nama];
+  if(!d) return;
+  document.getElementById('negaraNama').innerHTML = `<span style="color:${d.warna}">●</span> ${d.negara} - ${d.bangsa}`;
+  document.getElementById('negaraInfo').innerHTML = `<b>🏛️ Ibu Kota:</b> ${d.ibukota}<br><b>👑 Pemimpin:</b> ${d.pemimpin}<br><b>📦 Resource:</b> ${d.resource}<br><b>✨ Kuasa Istimewa:</b> ${d.kuasa}`;
+}
 document.querySelectorAll('.island').forEach(el=>{
   el.addEventListener('click', ()=>{
     const nama=el.dataset.name;
+    tunjukNegara(nama);
     if(!dari || (dari && ke)){
       dari=nama; ke=null;
       document.querySelectorAll('.island').forEach(i=>i.classList.remove('selected','dest'));
       el.classList.add('selected');
-      document.getElementById('dari').textContent=nama;
-      document.getElementById('ke').textContent="- Tekan Pulau Lagi -";
+      document.getElementById('dari').textContent=negaraData[nama].negara;
+      document.getElementById('ke').textContent="- Tekan Negara Lagi -";
       document.getElementById('jarak').textContent="0 km";
       document.getElementById('masa').textContent="0 minit";
     } else if(nama!==dari){
       ke=nama; el.classList.add('dest');
-      document.getElementById('ke').textContent=nama;
+      document.getElementById('ke').textContent=negaraData[nama].negara;
       kira();
     }
   });
@@ -125,9 +173,9 @@ function kira(){
   document.getElementById('singgah').textContent=singgah+" kali";
   document.getElementById('ribut').textContent=ribut?"YA! Slow 50%":"Tidak";
   document.getElementById('strategi').textContent=strategi;
-  document.getElementById('info').innerHTML=`🚢 <b>${kapalNama}</b> dari <b>${dari}</b> ke <b>${ke}</b> - <b>${jarak.toLocaleString('ms-MY')} km</b>, sampai dalam <b>${minit} minit</b>. ${singgah>0?`Kena singgah ${singgah} kali.`:""} ${ribut?"<br>⚠️ Lalu Zon Ribut, slow 50%.":""}`;
+  document.getElementById('info').innerHTML=`🚢 <b>${kapalNama}</b> dari <b>${negaraData[dari].negara}</b> ke <b>${negaraData[ke].negara}</b> - <b>${jarak.toLocaleString('ms-MY')} km</b>, sampai dalam <b>${minit} minit</b>. ${singgah>0?`Kena singgah ${singgah} kali.`:""} ${ribut?"<br>⚠️ Lalu Zon Ribut, slow 50%.":""}`;
 }
-function resetPeta(){ dari=null; ke=null; document.querySelectorAll('.island').forEach(i=>i.classList.remove('selected','dest')); document.getElementById('dari').textContent="- Tekan Pulau -"; document.getElementById('ke').textContent="- Tekan Pulau Lagi -"; document.getElementById('jarak').textContent="0 km"; document.getElementById('masa').textContent="0 minit"; }
+function resetPeta(){ dari=null; ke=null; document.querySelectorAll('.island').forEach(i=>i.classList.remove('selected','dest')); document.getElementById('dari').textContent="- Tekan Negara -"; document.getElementById('ke').textContent="- Tekan Negara Lagi -"; document.getElementById('jarak').textContent="0 km"; document.getElementById('masa').textContent="0 minit"; document.getElementById('negaraNama').textContent="👆 Tekan satu negara kat peta atas tu"; document.getElementById('negaraInfo').textContent="Nanti kat sini keluar detail negara tu."; }
 </script>
 </body>
 </html>
