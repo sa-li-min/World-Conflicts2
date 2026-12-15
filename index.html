@@ -3,95 +3,72 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WORLD CONFLICTS - Map 100,000 KM</title>
+<title>WORLD CONFLICTS - Map V1 Grafik</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
   body{background:#0a1628;color:white;padding:10px}
-  h1{text-align:center;font-size:22px;letter-spacing:2px;margin:8px 0 2px}
-  p.sub{text-align:center;color:#8fb8ff;font-size:12px;margin-bottom:10px}
-  .map-wrap{position:relative;width:100%;max-width:900px;margin:0 auto;background:#1a4d8f;border-radius:16px;overflow:hidden;border:3px solid #0e2a4d;aspect-ratio:10/7}
-  /* Laut */
-  .sea{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, #2a7ad6 0%, #1a4d8f 55%, #0f3565 100%)}
-  .sea-label{position:absolute;color:rgba(255,255,255,.45);font-weight:bold;letter-spacing:4px;font-size:14px}
-  /* Pulau - bentuk tak simetri */
-  .island{position:absolute;cursor:pointer;border:3px solid rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:.2s;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-  .island:hover{transform:scale(1.03);filter:brightness(1.1)}
-  .island.selected{outline:4px solid #ffd700;outline-offset:2px;z-index:10}
-  .island.dest{outline:4px solid #ff4444;outline-offset:2px;z-index:10}
-  .island b{font-size:13px;text-shadow:0 1px 3px black;line-height:1.1}
-  .island span{font-size:11px;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:20px;margin-top:4px}
-  /* Hutan Utara - Benua besar atas kiri, bentuk bengkang bengkok */
-  #hutan{left:3%;top:2%;width:48%;height:42%;background:#2e7d32;border-radius:48% 52% 38% 62% / 55% 45% 60% 40%}
-  /* Gunung Timur - kanan */
-  #gunung{right:2%;top:8%;width:28%;height:38%;background:#8d6e63;border-radius:60% 40% 55% 45% / 45% 60% 40% 55%}
-  /* Lembah Sungai - kiri bawah */
-  #lembah{left:2%;bottom:8%;width:30%;height:32%;background:#4db6ac;border-radius:40% 60% 45% 55% / 60% 40% 55% 45%}
-  /* Dataran Selatan - bawah tengah */
-  #dataran{left:32%;bottom:3%;width:34%;height:30%;background:#f9a825;border-radius:55% 45% 60% 40% / 40% 55% 45% 60%}
-  /* Pulau Tenggara - kanan bawah */
-  #tenggara{right:3%;bottom:4%;width:22%;height:24%;background:#7cb342;border-radius:50% 50% 35% 65% / 60% 40% 60% 40%}
-  /* Kepulauan Kecik - tengah kiri bawah */
-  #kecil{left:38%;top:52%;width:12%;height:10%;background:#ffcc80;border-radius:60% 40% 50% 50% / 50% 60% 40% 50%;font-size:10px}
-  /* Pulau Tengah - kecik, off-center */
-  #tengah{left:52%;top:44%;width:15%;height:16%;background:#ef5350;border-radius:45% 55% 50% 50% / 55% 45% 60% 40%;z-index:5}
-  /* Garis laut */
-  .route{position:absolute;border-top:2px dashed rgba(255,255,255,.6);transform-origin:left center;pointer-events:none}
-  /* Panel bawah */
-  .panel{max-width:900px;margin:12px auto;background:#122a4a;border-radius:12px;padding:14px;border:1px solid #2a4a75}
-  .panel h2{font-size:16px;margin-bottom:8px}
+  h1{text-align:center;font-size:22px;letter-spacing:2px}
+  p.sub{text-align:center;color:#8fb8ff;font-size:12px;margin:4px 0 10px}
+  .map-wrap{position:relative;width:100%;max-width:900px;margin:0 auto;border-radius:16px;overflow:hidden;border:3px solid #0e2a4d}
+  .map-wrap img{width:100%;display:block}
+  /* Hotspot lutsinar atas gambar */
+  .hot{position:absolute;cursor:pointer;border:2px solid transparent;border-radius:50%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px}
+  .hot b{font-size:12px;background:rgba(0,0,0,.75);padding:4px 8px;border-radius:20px;text-shadow:0 1px 2px black;white-space:nowrap}
+  .hot:hover{border-color:#ffd700;background:rgba(255,215,0,.15)}
+  .hot.selected{border-color:#ffd700;background:rgba(255,215,0,.25)}
+  .hot.dest{border-color:#ff4444;background:rgba(255,68,68,.25)}
+  /* Posisi ikut gambar V1 kat atas */
+  #hutan{left:2%;top:0%;width:52%;height:62%}
+  #gunung{right:2%;top:2%;width:18%;height:72%}
+  #tengah{left:50%;top:56%;width:8%;height:8%}
+  #kecil{left:3%;bottom:2%;width:14%;height:14%}
+  #dataran{right:2%;bottom:2%;width:16%;height:15%}
+  #lembah{left:2%;top:42%;width:28%;height:28%}
+  #tenggara{left:35%;bottom:8%;width:15%;height:12%}
+  .panel{max-width:900px;margin:12px auto;background:#122a4a;border-radius:12px;padding:14px}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .chip{background:#1e3d66;padding:8px 10px;border-radius:8px;flex:1;min-width:140px;text-align:center}
   .chip small{display:block;color:#8fb8ff;font-size:11px}
-  .chip b{font-size:18px}
+  .chip b{font-size:17px}
   .kapal{width:100%;padding:10px;margin:4px 0;background:#1e3d66;border:2px solid #2a4a75;border-radius:8px;color:white;cursor:pointer;text-align:left}
   .kapal.active{border-color:#ffd700;background:#2a4a00}
-  button.reset{width:100%;padding:12px;background:#ff4444;border:none;border-radius:8px;color:white;font-weight:bold;font-size:14px;margin-top:10px;cursor:pointer}
-  .info{font-size:12px;color:#cfe0ff;line-height:1.5;margin-top:8px}
+  button.reset{width:100%;padding:12px;background:#ff4444;border:none;border-radius:8px;color:white;font-weight:bold;margin-top:10px}
 </style>
 </head>
 <body>
 <h1>🌍 WORLD CONFLICTS</h1>
-<p class="sub">PETA RASMI • 100,000 KM x 70,000 KM • 1 Minit Real = 1 Hari Game</p>
+<p class="sub">PETA V1 GRAFIK • 100,000 KM x 70,000 KM • Tekan 2 Pulau Untuk Kira Jarak</p>
 
 <div class="map-wrap">
-  <div class="sea"></div>
-  <div class="sea-label" style="left:45%;top:15%">LAUT UTARA</div>
-  <div class="sea-label" style="left:45%;bottom:15%">LAUT SELATAN</div>
-  <div class="sea-label" style="right:5%;top:50%;transform:rotate(90deg)">LAUT TIMUR</div>
-
-  <div class="island" id="hutan" data-name="Hutan Utara"><b>🌲 HUTAN UTARA</b><span>WOOD ++++</span><span>28.0 Juta km²</span></div>
-  <div class="island" id="gunung" data-name="Gunung Timur"><b>⛰️ GUNUNG TIMUR</b><span>IRON ++++</span><span>12.0 Juta km²</span></div>
-  <div class="island" id="lembah" data-name="Lembah Sungai"><b>🌊 LEMBAH SUNGAI</b><span>CLAY ++++</span><span>9.5 Juta km²</span></div>
-  <div class="island" id="dataran" data-name="Dataran Selatan"><b>🌾 DATARAN SELATAN</b><span>CROP ++++</span><span>11.0 Juta km²</span></div>
-  <div class="island" id="tenggara" data-name="Pulau Tenggara"><b>🏝️ PULAU TENGGARA</b><span>CAMPUR</span><span>4.2 Juta km²</span></div>
-  <div class="island" id="kecil" data-name="Kepulauan Kecik"><b>⚓ KECIK</b><span>CHECKPOINT</span></div>
-  <div class="island" id="tengah" data-name="Pulau Tengah"><b>⚔️ TENGAH</b><span>NO MAN'S LAND</span><span>SEMUA RESOURCE</span></div>
+  <!-- TUKAR NAMA FILE NI KALAU KAU SIMPAN NAMA LAIN -->
+  <img src="map-v1.jpg" alt="Map World Conflicts V1">
+  <div class="hot" id="hutan" data-name="Hutan Utara"><b>🌲 HUTAN UTARA • WOOD</b></div>
+  <div class="hot" id="gunung" data-name="Gunung Timur"><b>⛰️ GUNUNG TIMUR • IRON</b></div>
+  <div class="hot" id="lembah" data-name="Lembah Sungai"><b>🌊 LEMBAH SUNGAI • CLAY</b></div>
+  <div class="hot" id="tengah" data-name="Pulau Tengah"><b>⚔️ TENGAH</b></div>
+  <div class="hot" id="kecil" data-name="Kepulauan Kecik"><b>⚓ KECIK</b></div>
+  <div class="hot" id="dataran" data-name="Dataran Selatan"><b>🌾 DATARAN SELATAN • CROP</b></div>
+  <div class="hot" id="tenggara" data-name="Pulau Tenggara"><b>🏝️ TENGGARA</b></div>
 </div>
 
 <div class="panel">
-  <h2>🗺️ Perjalanan Kau</h2>
   <div class="row">
     <div class="chip"><small>DARI</small><b id="dari">- Tekan Pulau -</b></div>
     <div class="chip"><small>KE</small><b id="ke">- Tekan Pulau Lagi -</b></div>
-    <div class="chip"><small>JARAK LAUT</small><b id="jarak">0 km</b></div>
-    <div class="chip"><small>MASA TUNGGU (REAL)</small><b id="masa" style="color:#ffd700">0 minit</b></div>
+    <div class="chip"><small>JARAK</small><b id="jarak">0 km</b></div>
+    <div class="chip"><small>MASA TUNGGU</small><b id="masa" style="color:#ffd700">0 minit</b></div>
   </div>
   <div class="row">
-    <div class="chip"><small>MASA DALAM GAME</small><b id="gameHari">0 hari</b></div>
-    <div class="chip"><small>SINGGAH WAJIB</small><b id="singgah">0 kali</b></div>
-    <div class="chip"><small>LALU RIBUT?</small><b id="ribut">Tidak</b></div>
+    <div class="chip"><small>SINGGAH</small><b id="singgah">0 kali</b></div>
+    <div class="chip"><small>RIBUT?</small><b id="ribut">Tidak</b></div>
     <div class="chip"><small>STRATEGI</small><b id="strategi" style="font-size:13px">Pilih 2 pulau</b></div>
   </div>
-
-  <h2 style="margin-top:12px">🚢 Pilih Kapal</h2>
-  <button class="kapal active" data-laju="40" data-nama="Kapal Dagang Kecik">🚢 Kapal Dagang Kecik - 40 km/j - Muatan 500 resource - Lambat tapi selamat</button>
-  <button class="kapal" data-laju="55" data-nama="Kapal Dagang Besar">🛳️ Kapal Dagang Besar - 55 km/j - Muatan 2000 resource - Untung besar</button>
-  <button class="kapal" data-laju="70" data-nama="Kapal Perang">⚓ Kapal Perang - 70 km/j - Muatan 100 askar - Laju, untuk serang</button>
-  <button class="kapal" data-laju="90" data-nama="Kapal Lanun">🏴‍☠️ Kapal Lanun - 90 km/j - Muatan 20 askar - Paling laju, serang hendap</button>
-
-  <div class="info" id="info">
-    💡 <b>Cara main:</b> Tekan pulau pertama = dari mana. Tekan pulau kedua = nak pergi mana. Terus dia kira jarak 100,000km tu. Kalau jarak lebih 25,000 km, kapal kau kena singgah kat Kepulauan Kecik isi Crop. Kalau lalu tengah laut Hutan Utara -> Gunung Timur, kau kena redah Zon Ribut, jadi lambat 50%.
-  </div>
+  <h2 style="font-size:16px;margin:10px 0 6px">🚢 Pilih Kapal</h2>
+  <button class="kapal active" data-laju="40" data-nama="Kapal Dagang Kecik">🚢 Dagang Kecik - 40 km/j - 500 resource</button>
+  <button class="kapal" data-laju="55" data-nama="Kapal Dagang Besar">🛳️ Dagang Besar - 55 km/j - 2000 resource</button>
+  <button class="kapal" data-laju="70" data-nama="Kapal Perang">⚓ Kapal Perang - 70 km/j - 100 askar</button>
+  <button class="kapal" data-laju="90" data-nama="Kapal Lanun">🏴‍☠️ Kapal Lanun - 90 km/j - 20 askar</button>
+  <p id="info" style="font-size:12px;color:#cfe0ff;line-height:1.5;margin-top:8px">💡 Tekan pulau pertama, lepas tu pulau kedua. Terus kira jarak 100,000km tu.</p>
   <button class="reset" onclick="resetPeta()">RESET PETA</button>
 </div>
 
@@ -108,19 +85,17 @@ const jarakData = {
   "Kepulauan Kecik|Pulau Tengah":7000
 };
 let dari=null, ke=null, laju=40, kapalNama="Kapal Dagang Kecik";
-
-document.querySelectorAll('.island').forEach(el=>{
+document.querySelectorAll('.hot').forEach(el=>{
   el.addEventListener('click', ()=>{
-    const nama = el.dataset.name;
+    const nama=el.dataset.name;
     if(!dari || (dari && ke)){
       dari=nama; ke=null;
-      document.querySelectorAll('.island').forEach(i=>i.classList.remove('selected','dest'));
+      document.querySelectorAll('.hot').forEach(i=>i.classList.remove('selected','dest'));
       el.classList.add('selected');
       document.getElementById('dari').textContent=nama;
       document.getElementById('ke').textContent="- Tekan Pulau Lagi -";
       document.getElementById('jarak').textContent="0 km";
       document.getElementById('masa').textContent="0 minit";
-      document.getElementById('gameHari').textContent="0 hari";
     } else if(nama!==dari){
       ke=nama; el.classList.add('dest');
       document.getElementById('ke').textContent=nama;
@@ -128,56 +103,29 @@ document.querySelectorAll('.island').forEach(el=>{
     }
   });
 });
-
 document.querySelectorAll('.kapal').forEach(btn=>{
   btn.addEventListener('click', ()=>{
     document.querySelectorAll('.kapal').forEach(b=>b.classList.remove('active'));
-    btn.classList.add('active');
-    laju=parseInt(btn.dataset.laju); kapalNama=btn.dataset.nama;
+    btn.classList.add('active'); laju=parseInt(btn.dataset.laju); kapalNama=btn.dataset.nama;
     if(dari && ke) kira();
   });
 });
-
 function kira(){
-  let key1 = dari+"|"+ke, key2 = ke+"|"+dari;
-  let jarak = jarakData[key1] || jarakData[key2] || 20000;
-  // Ribut kalau Hutan Utara <-> Gunung Timur
+  let jarak = jarakData[dari+"|"+ke] || jarakData[ke+"|"+dari] || 20000;
   let ribut = (dari==="Hutan Utara" && ke==="Gunung Timur") || (dari==="Gunung Timur" && ke==="Hutan Utara");
   let lajuBerkesan = ribut ? laju*0.5 : laju;
-  let jam = jarak / lajuBerkesan;
-  let hariGame = Math.round(jam / 24 * 1.8); // nisbah supaya rasa jauh
-  // Kira ikut formula kita: 1 minit real = 1 hari game, tapi ikut laju kapal
-  let minitReal = Math.round(jarak / lajuBerkesan / 24 * 1.8 * 24 / 1.8); // simplify
-  // Formula senang yang kita dah set: jarak / 1000 * (60/laju) ~ ikut jadual
-  // Kita guna jadual yang kita dah kira: 18500km = 14 minit dengan kapal perang 70km/j
-  // Jadi kira balik ikut laju:
-  let baseMinit = jarak / 18500 * 14; // base
+  let baseMinit = jarak / 18500 * 14;
   let minit = Math.round(baseMinit * (70 / lajuBerkesan));
   let singgah = Math.floor(jarak / 25000);
-  let strategi = "";
-  if(jarak>45000) strategi="JAUH GILA! Fikir 10x sebelum hantar";
-  else if(jarak>25000) strategi="Jauh. Kena singgah isi Crop";
-  else if(jarak>15000) strategi="Sederhana. Boleh serang / dagang";
-  else strategi="Dekat. Sesuai untuk serang hendap";
-
-  document.getElementById('jarak').textContent = jarak.toLocaleString('ms-MY')+" km";
-  document.getElementById('masa').textContent = minit+" minit";
-  document.getElementById('gameHari').textContent = minit+" hari";
-  document.getElementById('singgah').textContent = singgah+" kali";
-  document.getElementById('ribut').textContent = ribut ? "YA! Slow 50%" : "Tidak";
-  document.getElementById('strategi').textContent = strategi;
-  document.getElementById('info').innerHTML = `🚢 <b>${kapalNama}</b> dari <b>${dari}</b> ke <b>${ke}</b><br>Jarak <b>${jarak.toLocaleString('ms-MY')} km</b>. Kapal kau jalan <b>${lajuBerkesan} km/j</b>. Sampai dalam <b>${minit} minit</b> masa betul (${minit} hari dalam game). ${singgah>0?`Kena singgah <b>${singgah} kali</b> kat Kepulauan Kecik isi Crop.`:''} ${ribut?`<br>⚠️ <b>AMARAN RIBUT!</b> Kapal kau lalu Zon Ribut, jadi slow 50%.`:''}<br>Masa kapal jalan ni, askar kau takde kat base. Kalau orang serang base kau, kau takde defend.`;
+  let strategi = jarak>45000 ? "JAUH GILA! Fikir 10x" : jarak>25000 ? "Jauh. Kena singgah isi Crop" : jarak>15000 ? "Sederhana. Boleh serang/dagang" : "Dekat. Sesuai serang hendap";
+  document.getElementById('jarak').textContent=jarak.toLocaleString('ms-MY')+" km";
+  document.getElementById('masa').textContent=minit+" minit";
+  document.getElementById('singgah').textContent=singgah+" kali";
+  document.getElementById('ribut').textContent=ribut?"YA! Slow 50%":"Tidak";
+  document.getElementById('strategi').textContent=strategi;
+  document.getElementById('info').innerHTML=`🚢 <b>${kapalNama}</b> dari <b>${dari}</b> ke <b>${ke}</b> - <b>${jarak.toLocaleString('ms-MY')} km</b>, sampai dalam <b>${minit} minit</b>. ${singgah>0?`Kena singgah ${singgah} kali.`:""} ${ribut?"<br>⚠️ Lalu Zon Ribut, slow 50%.":""}`;
 }
-
-function resetPeta(){
-  dari=null; ke=null;
-  document.querySelectorAll('.island').forEach(i=>i.classList.remove('selected','dest'));
-  document.getElementById('dari').textContent="- Tekan Pulau -";
-  document.getElementById('ke').textContent="- Tekan Pulau Lagi -";
-  document.getElementById('jarak').textContent="0 km";
-  document.getElementById('masa').textContent="0 minit";
-  document.getElementById('info').textContent="💡 Tekan pulau pertama = dari mana. Tekan pulau kedua = nak pergi mana.";
-}
+function resetPeta(){ dari=null; ke=null; document.querySelectorAll('.hot').forEach(i=>i.classList.remove('selected','dest')); document.getElementById('dari').textContent="- Tekan Pulau -"; document.getElementById('ke').textContent="- Tekan Pulau Lagi -"; document.getElementById('jarak').textContent="0 km"; document.getElementById('masa').textContent="0 minit"; }
 </script>
 </body>
 </html>
